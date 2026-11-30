@@ -1,0 +1,167 @@
+import { z } from "zod";
+
+// ---- auth ----
+export const RegisterInput = z.object({
+  email: z.string().email(),
+  password: z.string().min(8, "Password must be at least 8 characters"),
+  name: z.string().min(1).max(100),
+});
+export type RegisterInput = z.infer<typeof RegisterInput>;
+
+export const LoginInput = z.object({
+  email: z.string().email(),
+  password: z.string().min(1),
+});
+export type LoginInput = z.infer<typeof LoginInput>;
+
+export const RefreshInput = z.object({
+  refreshToken: z.string().min(1),
+});
+export type RefreshInput = z.infer<typeof RefreshInput>;
+
+export type AuthTokens = {
+  accessToken: string;
+  refreshToken: string;
+  user: { id: string; email: string; name: string };
+};
+
+// ---- families & members ----
+export const Role = z.enum(["ADMIN", "CAREGIVER", "MEMBER"]);
+export type Role = z.infer<typeof Role>;
+
+export const Sex = z.enum(["MALE", "FEMALE", "OTHER"]);
+export type Sex = z.infer<typeof Sex>;
+
+export const CreateFamilyInput = z.object({
+  name: z.string().min(1).max(100),
+});
+export type CreateFamilyInput = z.infer<typeof CreateFamilyInput>;
+
+export const CreateMemberInput = z.object({
+  name: z.string().min(1).max(100),
+  dob: z.string().date(), // YYYY-MM-DD
+  sex: Sex,
+  relation: z.string().min(1).max(50), // "Mother", "Son", ...
+  consent: z.literal(true, {
+    errorMap: () => ({ message: "Consent is required to add a member" }),
+  }),
+});
+export type CreateMemberInput = z.infer<typeof CreateMemberInput>;
+
+export type MemberProfileDto = {
+  id: string;
+  familyId: string;
+  name: string;
+  dob: string;
+  sex: Sex;
+  relation: string;
+  isManaged: boolean;
+};
+
+export type FamilyDto = {
+  id: string;
+  name: string;
+  role: Role; // caller's role in this family
+  members: MemberProfileDto[];
+};
+
+// ---- medications ----
+export const CreateMedicationInput = z.object({
+  name: z.string().min(1).max(100),
+  strength: z.string().max(50).optional(),
+  form: z.string().max(50).optional(),
+  instructions: z.string().max(300).optional(),
+  timesOfDay: z.array(z.string().regex(/^\d{2}:\d{2}$/)).min(1),
+  daysOfWeek: z.array(z.number().int().min(0).max(6)).default([]),
+  quantity: z.number().int().min(1).default(1),
+  pillsRemaining: z.number().int().min(0).optional(),
+  refillByDate: z.string().date().optional(),
+});
+export type CreateMedicationInput = z.infer<typeof CreateMedicationInput>;
+
+export const DoseStatus = z.enum(["PENDING", "TAKEN", "MISSED", "SKIPPED"]);
+export type DoseStatus = z.infer<typeof DoseStatus>;
+
+export type RefillDto = { pillsRemaining: number; refillByDate: string | null } | null;
+
+export type MedicationDto = {
+  id: string;
+  memberId: string;
+  name: string;
+  strength: string | null;
+  form: string | null;
+  instructions: string | null;
+  active: boolean;
+  timesOfDay: string[];
+  daysOfWeek: number[];
+  quantity: number;
+  refill: RefillDto;
+};
+
+export const RegisterPushTokenInput = z.object({
+  expoToken: z.string().min(1),
+});
+export type RegisterPushTokenInput = z.infer<typeof RegisterPushTokenInput>;
+
+export type DoseDto = {
+  id: string;
+  medicationId: string;
+  medicationName: string;
+  strength: string | null;
+  dueAt: string;
+  status: DoseStatus;
+  takenAt: string | null;
+};
+
+// ---- lab reports ----
+export const UploadReportInput = z.object({
+  fileBase64: z.string().min(1),
+  fileType: z.enum(["pdf", "image"]),
+});
+export type UploadReportInput = z.infer<typeof UploadReportInput>;
+
+export const ReportStatus = z.enum(["UPLOADED", "PROCESSING", "READY", "FAILED"]);
+export type ReportStatus = z.infer<typeof ReportStatus>;
+
+export const LabFlag = z.enum(["NORMAL", "HIGH", "LOW", "CRITICAL"]);
+export type LabFlag = z.infer<typeof LabFlag>;
+
+export type LabResultDto = {
+  testName: string;
+  value: string;
+  valueNum: number | null;
+  unit: string | null;
+  refLow: number | null;
+  refHigh: number | null;
+  flag: LabFlag;
+};
+
+export type TrendDto = {
+  testName: string;
+  points: { date: string; value: number; unit: string | null }[];
+};
+
+export type LabReportDto = {
+  id: string;
+  memberId: string;
+  status: ReportStatus;
+  reportDate: string | null;
+  createdAt: string;
+  results: LabResultDto[];
+  summary: string | null;
+};
+
+// ---- vaccinations ----
+export const VaxStatus = z.enum(["UPCOMING", "GIVEN"]);
+export type VaxStatus = z.infer<typeof VaxStatus>;
+
+export type VaccinationDto = {
+  id: string;
+  memberId: string;
+  vaccineCode: string;
+  vaccineName: string;
+  dueDate: string;
+  givenDate: string | null;
+  status: VaxStatus;
+  overdue: boolean;
+};

@@ -1,0 +1,221 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String         @id @default(cuid())
+  email         String         @unique
+  passwordHash  String
+  name          String
+  createdAt     DateTime       @default(now())
+  memberships   Membership[]
+  refreshTokens RefreshToken[]
+  pushTokens    PushToken[]
+}
+
+model RefreshToken {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+}
+
+model Family {
+  id          String          @id @default(cuid())
+  name        String
+  createdBy   String
+  createdAt   DateTime        @default(now())
+  memberships Membership[]
+  members     MemberProfile[]
+  invites     Invite[]
+}
+
+enum Role {
+  ADMIN
+  CAREGIVER
+  MEMBER
+}
+
+model Membership {
+  id              String         @id @default(cuid())
+  userId          String?
+  user            User?          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  familyId        String
+  family          Family         @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  role            Role
+  memberProfileId String?        @unique
+  memberProfile   MemberProfile? @relation(fields: [memberProfileId], references: [id])
+
+  @@unique([userId, familyId])
+}
+
+model Invite {
+  id        String   @id @default(cuid())
+  code      String   @unique
+  familyId  String
+  family    Family   @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  role      Role     @default(CAREGIVER)
+  expiresAt DateTime
+  usedBy    String?
+}
+
+enum Sex {
+  MALE
+  FEMALE
+  OTHER
+}
+
+model MemberProfile {
+  id           String        @id @default(cuid())
+  familyId     String
+  family       Family        @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  name         String
+  dob          DateTime
+  sex          Sex
+  relation     String
+  isManaged    Boolean       @default(true)
+  membership   Membership?
+  medications  Medication[]
+  labReports   LabReport[]
+  vaccinations Vaccination[]
+}
+
+model Medication {
+  id           String         @id @default(cuid())
+  memberId     String
+  member       MemberProfile  @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  name         String
+  strength     String?
+  form         String?
+  instructions String?
+  startDate    DateTime       @default(now())
+  endDate      DateTime?
+  active       Boolean        @default(true)
+  schedules    DoseSchedule[]
+  refill       Refill?
+}
+
+model DoseSchedule {
+  id           String     @id @default(cuid())
+  medicationId String
+  medication   Medication @relation(fields: [medicationId], references: [id], onDelete: Cascade)
+  timesOfDay   String[] // "08:00", "20:00" in member's local time
+  daysOfWeek   Int[] // 0-6, empty = every day
+  quantity     Int        @default(1)
+  doseLogs     DoseLog[]
+}
+
+enum DoseStatus {
+  PENDING
+  TAKEN
+  MISSED
+  SKIPPED
+}
+
+model DoseLog {
+  id         String       @id @default(cuid())
+  scheduleId String
+  schedule   DoseSchedule @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
+  dueAt      DateTime
+  takenAt    DateTime?
+  status     DoseStatus   @default(PENDING)
+  notifiedAt DateTime?
+
+  @@unique([scheduleId, dueAt])
+}
+
+model Refill {
+  id             String     @id @default(cuid())
+  medicationId   String     @unique
+  medication     Medication @relation(fields: [medicationId], references: [id], onDelete: Cascade)
+  pillsRemaining Int
+  refillByDate   DateTime?
+}
+
+enum ReportStatus {
+  UPLOADED
+  PROCESSING
+  READY
+  FAILED
+}
+
+model LabReport {
+  id         String        @id @default(cuid())
+  memberId   String
+  member     MemberProfile @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  uploadedBy String
+  fileKey    String
+  fileType   String // pdf | image
+  status     ReportStatus  @default(UPLOADED)
+  reportDate DateTime?
+  createdAt  DateTime      @default(now())
+  results    LabResult[]
+  aiSummary  AiSummary?
+}
+
+enum LabFlag {
+  NORMAL
+  HIGH
+  LOW
+  CRITICAL
+}
+
+model LabResult {
+  id       String    @id @default(cuid())
+  reportId String
+  report   LabReport @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  testName String
+  value    String
+  valueNum Float?
+  unit     String?
+  refLow   Float?
+  refHigh  Float?
+  flag     LabFlag   @default(NORMAL)
+}
+
+model AiSummary {
+  id          String    @id @default(cuid())
+  reportId    String    @unique
+  report      LabReport @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  summaryText String
+  flagsJson   Json?
+  model       String
+  createdAt   DateTime  @default(now())
+}
+
+enum VaxStatus {
+  UPCOMING
+  GIVEN
+}
+
+model Vaccination {
+  id          String        @id @default(cuid())
+  memberId    String
+  member      MemberProfile @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  vaccineCode String
+  dueDate     DateTime
+  givenDate   DateTime?
+  status      VaxStatus     @default(UPCOMING)
+  notifiedAt  DateTime?
+}
+
+model VaccineSchedule {
+  code        String @id
+  name        String
+  dueAgeWeeks Int
+  country     String @default("IN")
+}
+
+model PushToken {
+  id        String @id @default(cuid())
+  userId    String
+  user      User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expoToken String @unique
+}
