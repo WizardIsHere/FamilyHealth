@@ -12,6 +12,7 @@ const FLAG_STATUS = {
   LOW: "amber",
   HIGH: "amber",
   CRITICAL: "red",
+  UNKNOWN: "amber",
 } as const;
 
 export default function Report() {
@@ -54,7 +55,7 @@ export default function Report() {
                     {res.refLow !== null && res.refHigh !== null ? ` (ref ${res.refLow}-${res.refHigh})` : ""}
                   </Body>
                 </View>
-                <StatusBadge status={FLAG_STATUS[res.flag]} label={res.flag} />
+                <StatusBadge status={FLAG_STATUS[res.flag]} label={res.flag === "UNKNOWN" ? "NOT RATED" : res.flag} />
               </View>
             </Card>
           ))}

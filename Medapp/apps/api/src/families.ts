@@ -1,9 +1,11 @@
 import { Router } from "express";
 import { randomBytes } from "node:crypto";
-import { CreateFamilyInput, CreateMemberInput } from "@familyhealth/shared";
+import { CreateFamilyInput, CreateMemberInput, CreateInviteInput } from "@familyhealth/shared";
 import { prisma } from "./db.js";
 import { requireAuth, requireFamilyRole } from "./middleware.js";
 import { generateVaccinationsForChild } from "./vaccinations.js";
+import { rateLimit } from "./lib/ratelimit.js";
+import { isValidTimezone } from "./lib/time.js";
 
 export const familiesRouter = Router();
 familiesRouter.use(requireAuth);
@@ -18,7 +20,11 @@ familiesRouter.get("/", async (req, res) => {
       id: m.family.id,
       name: m.family.name,
       role: m.role,
-      members: m.family.members.map(toMemberDto),
+      myMemberId: m.memberProfileId,
+      // MEMBER-role users only ever see their own profile.
+      members: m.family.members
+        .filter((p) => m.role !== "MEMBER" || p.id === m.memberProfileId)
+        .map(toMemberDto),
     }))
   );
 });
@@ -33,7 +39,7 @@ familiesRouter.post("/", async (req, res) => {
       memberships: { create: { userId: req.userId, role: "ADMIN" } },
     },
   });
-  res.status(201).json({ id: family.id, name: family.name, role: "ADMIN", members: [] });
+  res.status(201).json({ id: family.id, name: family.name, role: "ADMIN", myMemberId: null, members: [] });
 });
 
 familiesRouter.get("/:familyId/members", requireFamilyRole("ADMIN", "CAREGIVER"), async (req, res) => {
@@ -45,6 +51,8 @@ familiesRouter.post("/:familyId/members", requireFamilyRole("ADMIN"), async (req
   const input = CreateMemberInput.safeParse(req.body);
   if (!input.success) return res.status(400).json({ error: input.error.issues[0].message });
   const dob = new Date(input.data.dob);
+  if (input.data.timezone && !isValidTimezone(input.data.timezone))
+    return res.status(400).json({ error: "Unknown timezone" });
   const member = await prisma.memberProfile.create({
     data: {
       familyId: String(req.params.familyId),
@@ -52,6 +60,7 @@ familiesRouter.post("/:familyId/members", requireFamilyRole("ADMIN"), async (req
       dob,
       sex: input.data.sex,
       relation: input.data.relation,
+      ...(input.data.timezone ? { timezone: input.data.timezone } : {}),
     },
   });
   await generateVaccinationsForChild(member.id, dob);
@@ -59,10 +68,24 @@ familiesRouter.post("/:familyId/members", requireFamilyRole("ADMIN"), async (req
 });
 
 familiesRouter.post("/:familyId/invites", requireFamilyRole("ADMIN"), async (req, res) => {
+  const input = CreateInviteInput.safeParse(req.body ?? {});
+  if (!input.success) return res.status(400).json({ error: input.error.issues[0].message });
+  const familyId = String(req.params.familyId);
+  if (input.data.memberId) {
+    const profile = await prisma.memberProfile.findUnique({
+      where: { id: input.data.memberId },
+      include: { membership: true },
+    });
+    if (!profile || profile.familyId !== familyId) return res.status(404).json({ error: "Member not found" });
+    if (profile.membership) return res.status(409).json({ error: "This member already has a login linked" });
+  }
   const invite = await prisma.invite.create({
     data: {
-      familyId: String(req.params.familyId),
-      code: randomBytes(4).toString("hex").toUpperCase(),
+      familyId,
+      // 80 bits: not brute-forceable even before the rate limit.
+      code: randomBytes(10).toString("hex").toUpperCase(),
+      role: input.data.memberId ? "MEMBER" : "CAREGIVER",
+      memberProfileId: input.data.memberId,
       expiresAt: new Date(Date.now() + 7 * 24 * 3600 * 1000),
     },
   });
@@ -71,6 +94,7 @@ familiesRouter.post("/:familyId/invites", requireFamilyRole("ADMIN"), async (req
 
 export const invitesRouter = Router();
 invitesRouter.use(requireAuth);
+invitesRouter.use(rateLimit({ windowMs: 15 * 60 * 1000, max: 10, key: (req) => `invite:${req.userId}` }));
 
 invitesRouter.post("/:code/accept", async (req, res) => {
   const invite = await prisma.invite.findUnique({ where: { code: String(req.params.code).toUpperCase() } });
@@ -80,12 +104,27 @@ invitesRouter.post("/:code/accept", async (req, res) => {
     where: { userId_familyId: { userId: req.userId, familyId: invite.familyId } },
   });
   if (existing) return res.status(409).json({ error: "You're already in this family" });
-  await prisma.$transaction([
-    prisma.membership.create({
-      data: { userId: req.userId, familyId: invite.familyId, role: invite.role },
-    }),
-    prisma.invite.update({ where: { id: invite.id }, data: { usedBy: req.userId } }),
-  ]);
+
+  const accepted = await prisma
+    .$transaction(async (tx) => {
+      // Claim first: only one concurrent redeemer can flip usedBy from null.
+      const { count } = await tx.invite.updateMany({
+        where: { id: invite.id, usedBy: null, expiresAt: { gt: new Date() } },
+        data: { usedBy: req.userId },
+      });
+      if (count === 0) return false;
+      await tx.membership.create({
+        data: {
+          userId: req.userId,
+          familyId: invite.familyId,
+          role: invite.role,
+          memberProfileId: invite.memberProfileId,
+        },
+      });
+      return true;
+    })
+    .catch(() => false);
+  if (!accepted) return res.status(404).json({ error: "Invite code is invalid or expired" });
   res.json({ familyId: invite.familyId, role: invite.role });
 });
 
@@ -97,6 +136,7 @@ type MemberRow = {
   sex: string;
   relation: string;
   isManaged: boolean;
+  timezone: string;
 };
 
 function toMemberDto(m: MemberRow) {
@@ -108,5 +148,6 @@ function toMemberDto(m: MemberRow) {
     sex: m.sex,
     relation: m.relation,
     isManaged: m.isManaged,
+    timezone: m.timezone,
   };
 }

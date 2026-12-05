@@ -1,12 +1,14 @@
+import { useState } from "react";
 import { View, Pressable } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import type { MedicationDto, LabReportDto, TrendDto } from "@familyhealth/shared";
+import type { MedicationDto, LabReportDto, TrendDto, FamilyDto } from "@familyhealth/shared";
 import { api } from "../api/client";
 import { TrendChart } from "../components/TrendChart";
 import { EmptyTrayIllustration } from "../components/illustrations";
 import { space } from "../theme/tokens";
-import { Screen, SectionHeading, Body, Button, Card, StatusBadge } from "../ui";
+import { Screen, SectionHeading, Body, Button, Card, StatusBadge, Title } from "../ui";
+import { Avatar3D } from "../components/Avatar3D";
 
 const REPORT_STATUS = {
   UPLOADED: { status: "amber", label: "Analyzing..." },
@@ -32,6 +34,16 @@ export default function MemberDetail() {
   const { memberId } = useLocalSearchParams<{ memberId: string }>();
   const qc = useQueryClient();
 
+  const families = useQuery({ queryKey: ["families"], queryFn: () => api.get<FamilyDto[]>("/families") });
+  const profile = families.data?.flatMap((f) => f.members).find((m) => m.id === memberId);
+
+  const family = families.data?.find((f) => f.members.some((m) => m.id === memberId));
+  const [inviteCode, setInviteCode] = useState<string | null>(null);
+  const invite = useMutation({
+    mutationFn: () => api.post<{ code: string }>(`/families/${family!.id}/invites`, { memberId }),
+    onSuccess: (r) => setInviteCode(r.code),
+  });
+
   const meds = useQuery({
     queryKey: ["medications", memberId],
     queryFn: () => api.get<MedicationDto[]>(`/members/${memberId}/medications`),
@@ -55,6 +67,30 @@ export default function MemberDetail() {
 
   return (
     <Screen>
+      {profile && (
+        <View style={{ alignItems: "center", gap: space(2), marginBottom: space(2) }}>
+          <Avatar3D member={profile} size={140} />
+          <Title>{profile.name}</Title>
+          <Body muted>{profile.relation}</Body>
+        </View>
+      )}
+
+      {family?.role === "ADMIN" && (
+        <Card>
+          {inviteCode ? (
+            <Body>Share this code (valid 7 days): {inviteCode}. They will only see {profile?.name ?? "their"} health data.</Body>
+          ) : (
+            <Button
+              label={`Let ${profile?.name ?? "this person"} log in`}
+              variant="secondary"
+              icon="key"
+              onPress={() => invite.mutate()}
+              loading={invite.isPending}
+            />
+          )}
+        </Card>
+      )}
+
       <SectionHeading icon="medkit">Medications</SectionHeading>
 
       {meds.isPending && <Body muted>Loading...</Body>}

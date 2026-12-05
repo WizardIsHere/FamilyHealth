@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { storage } from "../storage";
+import { BASE_URL } from "../config";
 
 type SessionUser = { id: string; email: string; name: string };
 
@@ -53,6 +54,15 @@ export const useSession = create<SessionState>((set, get) => ({
   setMemberMode: (on) => set({ memberMode: on }),
 
   signOut: async () => {
+    // Revoke the refresh token server-side (best effort; local sign-out always proceeds).
+    const { refreshToken } = get();
+    if (refreshToken) {
+      fetch(BASE_URL + "/auth/logout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ refreshToken }),
+      }).catch(() => {});
+    }
     set({ user: null, accessToken: null, refreshToken: null, memberMode: false });
     await storage.deleteItem(KEY);
   },

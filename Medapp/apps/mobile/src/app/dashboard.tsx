@@ -9,7 +9,8 @@ import { usePushToken } from "../hooks/usePushToken";
 import { useTheme } from "../theme/useTheme";
 import { space, minTouch } from "../theme/tokens";
 import { FamilyEmblem } from "../components/illustrations";
-import { Screen, Title, Body, Button, Card, Field, ErrorText, StatusBadge, Avatar } from "../ui";
+import { Screen, Title, Body, Button, Card, Field, ErrorText, StatusBadge } from "../ui";
+import { Avatar3D } from "../components/Avatar3D";
 
 export default function Dashboard() {
   const { t, font } = useTheme();
@@ -88,7 +89,7 @@ export default function Dashboard() {
             <Pressable key={m.id} onPress={() => router.push({ pathname: "/member", params: { memberId: m.id } })}>
               <Card>
                 <View style={{ flexDirection: "row", alignItems: "center", gap: space(3) }}>
-                  <Avatar name={m.name} />
+                  <Avatar3D member={m} size={56} />
                   <View style={{ flex: 1 }}>
                     <Body style={{ fontFamily: font.semibold }}>{m.name}</Body>
                     <Text style={{ color: t.textMuted, fontFamily: font.regular, fontSize: 13 }}>

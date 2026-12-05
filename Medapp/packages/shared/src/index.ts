@@ -19,6 +19,15 @@ export const RefreshInput = z.object({
 });
 export type RefreshInput = z.infer<typeof RefreshInput>;
 
+export const ForgotPasswordInput = z.object({ email: z.string().email() });
+export type ForgotPasswordInput = z.infer<typeof ForgotPasswordInput>;
+
+export const ResetPasswordInput = z.object({
+  token: z.string().min(1),
+  password: z.string().min(8, "Password must be at least 8 characters"),
+});
+export type ResetPasswordInput = z.infer<typeof ResetPasswordInput>;
+
 export type AuthTokens = {
   accessToken: string;
   refreshToken: string;
@@ -42,6 +51,7 @@ export const CreateMemberInput = z.object({
   dob: z.string().date(), // YYYY-MM-DD
   sex: Sex,
   relation: z.string().min(1).max(50), // "Mother", "Son", ...
+  timezone: z.string().min(1).max(64).optional(), // IANA, defaults to Asia/Kolkata
   consent: z.literal(true, {
     errorMap: () => ({ message: "Consent is required to add a member" }),
   }),
@@ -56,12 +66,20 @@ export type MemberProfileDto = {
   sex: Sex;
   relation: string;
   isManaged: boolean;
+  timezone: string;
 };
+
+export const CreateInviteInput = z.object({
+  // Link the invitee to an existing profile: they get MEMBER access to that profile only.
+  memberId: z.string().min(1).optional(),
+});
+export type CreateInviteInput = z.infer<typeof CreateInviteInput>;
 
 export type FamilyDto = {
   id: string;
   name: string;
   role: Role; // caller's role in this family
+  myMemberId: string | null; // profile linked to the caller (MEMBER role), if any
   members: MemberProfileDto[];
 };
 
@@ -78,6 +96,21 @@ export const CreateMedicationInput = z.object({
   refillByDate: z.string().date().optional(),
 });
 export type CreateMedicationInput = z.infer<typeof CreateMedicationInput>;
+
+export const UpdateMedicationInput = z
+  .object({
+    name: z.string().min(1).max(100),
+    strength: z.string().max(50).nullable(),
+    form: z.string().max(50).nullable(),
+    instructions: z.string().max(300).nullable(),
+    timesOfDay: z.array(z.string().regex(/^\d{2}:\d{2}$/)).min(1),
+    daysOfWeek: z.array(z.number().int().min(0).max(6)),
+    quantity: z.number().int().min(1),
+    pillsRemaining: z.number().int().min(0),
+    refillByDate: z.string().date().nullable(),
+  })
+  .partial();
+export type UpdateMedicationInput = z.infer<typeof UpdateMedicationInput>;
 
 export const DoseStatus = z.enum(["PENDING", "TAKEN", "MISSED", "SKIPPED"]);
 export type DoseStatus = z.infer<typeof DoseStatus>;
@@ -115,7 +148,7 @@ export type DoseDto = {
 
 // ---- lab reports ----
 export const UploadReportInput = z.object({
-  fileBase64: z.string().min(1),
+  fileBase64: z.string().min(1).max(14_000_000, "File is too large (10 MB max)"),
   fileType: z.enum(["pdf", "image"]),
 });
 export type UploadReportInput = z.infer<typeof UploadReportInput>;
@@ -123,7 +156,7 @@ export type UploadReportInput = z.infer<typeof UploadReportInput>;
 export const ReportStatus = z.enum(["UPLOADED", "PROCESSING", "READY", "FAILED"]);
 export type ReportStatus = z.infer<typeof ReportStatus>;
 
-export const LabFlag = z.enum(["NORMAL", "HIGH", "LOW", "CRITICAL"]);
+export const LabFlag = z.enum(["NORMAL", "HIGH", "LOW", "CRITICAL", "UNKNOWN"]);
 export type LabFlag = z.infer<typeof LabFlag>;
 
 export type LabResultDto = {

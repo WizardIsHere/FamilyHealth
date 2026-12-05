@@ -32,16 +32,30 @@ export function requireFamilyRole(...allowed: Role[]) {
   };
 }
 
-// Checks the caller's Membership.role in the family that owns req.params.memberId.
+export type Access = { ok: true } | { ok: false; status: 403 | 404; error: string };
+
+/**
+ * Single source of truth for "can this user act on this member profile?".
+ * MEMBER-role users are scoped to their own linked profile only.
+ */
+export async function checkMemberAccess(userId: string, memberId: string, allowed: Role[]): Promise<Access> {
+  const member = await prisma.memberProfile.findUnique({ where: { id: memberId } });
+  if (!member) return { ok: false, status: 404, error: "Member not found" };
+  const membership = await prisma.membership.findUnique({
+    where: { userId_familyId: { userId, familyId: member.familyId } },
+  });
+  if (!membership || !allowed.includes(membership.role))
+    return { ok: false, status: 403, error: "You don't have access to this family" };
+  if (membership.role === "MEMBER" && membership.memberProfileId !== member.id)
+    return { ok: false, status: 403, error: "You can only view your own health data" };
+  return { ok: true };
+}
+
+// Checks access to the member profile named by req.params.memberId.
 export function requireMemberRole(...allowed: Role[]) {
   return async (req: Request, res: Response, next: NextFunction) => {
-    const member = await prisma.memberProfile.findUnique({ where: { id: String(req.params.memberId) } });
-    if (!member) return res.status(404).json({ error: "Member not found" });
-    const membership = await prisma.membership.findUnique({
-      where: { userId_familyId: { userId: req.userId, familyId: member.familyId } },
-    });
-    if (!membership || !allowed.includes(membership.role))
-      return res.status(403).json({ error: "You don't have access to this family" });
+    const access = await checkMemberAccess(req.userId, String(req.params.memberId), allowed);
+    if (!access.ok) return res.status(access.status).json({ error: access.error });
     next();
   };
 }

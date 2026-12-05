@@ -47,6 +47,9 @@ export default function Login() {
       <Field label="Password" value={password} onChangeText={setPassword} secureTextEntry />
       <ErrorText>{error}</ErrorText>
       <Button label="Log in" onPress={submit} loading={loading} />
+      <Link href="/forgot-password" style={{ marginTop: 16 }}>
+        <Body muted>Forgot your password?</Body>
+      </Link>
       <Link href="/register" style={{ marginTop: 24 }}>
         <Body muted>
           New here? <Text style={{ color: t.accent, fontFamily: font.semibold }}>Create an account</Text>

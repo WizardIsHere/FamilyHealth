@@ -70,4 +70,26 @@ assert.equal(accept.body.role, "CAREGIVER");
 const nowAllowed = await call(`/families/${fam.body.id}/members`, undefined, reg2.body.accessToken);
 assert.equal(nowAllowed.status, 200, "caregiver can view members");
 
+// MEMBER-scoped invite: linked login sees only its own profile.
+const second = await call(
+  `/families/${fam.body.id}/members`,
+  { name: "Ravi", dob: "1990-02-02", sex: "MALE", relation: "Son", consent: true },
+  token
+);
+const memberInvite = await call(`/families/${fam.body.id}/invites`, { memberId: member.body.id }, token);
+assert.equal(memberInvite.status, 201, "member invite");
+const reg3 = await call("/auth/register", { email: `y${email}`, password: "password123", name: "Amma Login" });
+const acc3 = await call(`/invites/${memberInvite.body.code}/accept`, {}, reg3.body.accessToken);
+assert.equal(acc3.body.role, "MEMBER", "member invite grants MEMBER");
+const own = await call(`/members/${member.body.id}/medications`, undefined, reg3.body.accessToken);
+assert.equal(own.status, 200, "member sees own meds");
+const other = await call(`/members/${second.body.id}/medications`, undefined, reg3.body.accessToken);
+assert.equal(other.status, 403, "member blocked from another profile");
+const reuse = await call(`/invites/${memberInvite.body.code}/accept`, {}, reg2.body.accessToken);
+assert.equal(reuse.status, 404, "invite is single-use");
+
+// Password reset never reveals whether an email exists.
+const forgot = await call("/auth/forgot", { email: "nobody@test.local" });
+assert.equal(forgot.status, 200, "forgot is uniform");
+
 console.log("SMOKE OK");

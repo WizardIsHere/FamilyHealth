@@ -44,7 +44,8 @@
           "cameraPermission": "Used to photograph lab reports and prescriptions for upload.",
           "photosPermission": "Used to choose a photo of a lab report or prescription to upload."
         }
-      ]
+      ],
+      "expo-asset"
     ],
     "experiments": {
       "typedRoutes": true,

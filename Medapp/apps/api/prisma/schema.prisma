@@ -16,6 +16,7 @@ model User {
   memberships   Membership[]
   refreshTokens RefreshToken[]
   pushTokens    PushToken[]
+  passwordResets PasswordReset[]
 }
 
 model RefreshToken {
@@ -62,8 +63,19 @@ model Invite {
   familyId  String
   family    Family   @relation(fields: [familyId], references: [id], onDelete: Cascade)
   role      Role     @default(CAREGIVER)
+  // For MEMBER invites: the profile this login is linked to (scopes access to own data).
+  memberProfileId String?
   expiresAt DateTime
   usedBy    String?
+}
+
+model PasswordReset {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String   @unique
+  expiresAt DateTime
+  usedAt    DateTime?
 }
 
 enum Sex {
@@ -81,6 +93,8 @@ model MemberProfile {
   sex          Sex
   relation     String
   isManaged    Boolean       @default(true)
+  timezone     String        @default("Asia/Kolkata") // IANA tz for dose times
+  avatarStyle  String?       // optional override for the 3D avatar look
   membership   Membership?
   medications  Medication[]
   labReports   LabReport[]
@@ -137,6 +151,7 @@ model Refill {
   medication     Medication @relation(fields: [medicationId], references: [id], onDelete: Cascade)
   pillsRemaining Int
   refillByDate   DateTime?
+  notifiedAt     DateTime? // refill-low push sent; reset when pills are topped up
 }
 
 enum ReportStatus {
@@ -165,6 +180,7 @@ enum LabFlag {
   HIGH
   LOW
   CRITICAL
+  UNKNOWN // no numeric value or no reference range: not judged
 }
 
 model LabResult {

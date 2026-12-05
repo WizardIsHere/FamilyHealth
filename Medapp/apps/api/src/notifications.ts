@@ -18,87 +18,130 @@ pushTokensRouter.post("/", async (req, res) => {
   res.status(204).end();
 });
 
+// Push payloads travel through Expo's servers, so they carry NO names or drug names:
+// the message says something needs attention, the app (behind login) says what.
 async function sendExpoPush(tokens: string[], title: string, body: string) {
-  if (tokens.length === 0) return;
-  await fetch("https://exp.host/--/api/v2/push/send", {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Accept: "application/json" },
-    body: JSON.stringify(tokens.map((to) => ({ to, title, body }))),
-  }).catch(() => {
-    // ponytail: best-effort push, no retry queue — a dropped notification isn't fatal
-  });
+  const unique = [...new Set(tokens)];
+  for (let i = 0; i < unique.length; i += 100) {
+    const chunk = unique.slice(i, i + 100);
+    try {
+      const res = await fetch("https://exp.host/--/api/v2/push/send", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify(chunk.map((to) => ({ to, title, body }))),
+        signal: AbortSignal.timeout(10_000),
+      });
+      const json = (await res.json().catch(() => null)) as { data?: { status: string; details?: { error?: string } }[] } | null;
+      // Drop tokens Expo says are dead so they aren't retried forever.
+      const dead = chunk.filter((_, idx) => json?.data?.[idx]?.details?.error === "DeviceNotRegistered");
+      if (dead.length) await prisma.pushToken.deleteMany({ where: { expoToken: { in: dead } } });
+    } catch (err) {
+      console.error("expo push failed", err); // best-effort, no retry queue
+    }
+  }
 }
 
-// Materializes/flags today's doses for every member with active medications, then
-// pushes caregivers about any dose that just became MISSED (notifiedAt still null).
-export async function runDoseCheck() {
-  const members = await prisma.medication.findMany({
-    where: { active: true },
-    select: { memberId: true },
-    distinct: ["memberId"],
+async function caregiverTokensByFamily(familyIds: string[]) {
+  const caregivers = await prisma.membership.findMany({
+    where: { familyId: { in: familyIds }, role: { in: ["ADMIN", "CAREGIVER"] } },
+    include: { user: { include: { pushTokens: true } } },
   });
+  const map = new Map<string, string[]>();
+  for (const c of caregivers) {
+    const tokens = c.user?.pushTokens.map((t) => t.expoToken) ?? [];
+    map.set(c.familyId, [...(map.get(c.familyId) ?? []), ...tokens]);
+  }
+  return map;
+}
 
-  for (const { memberId } of members) {
-    await materializeAndFlagDoses(memberId);
-
-    const newlyMissed = await prisma.doseLog.findMany({
-      where: { schedule: { medication: { memberId } }, status: "MISSED", notifiedAt: null },
-      include: { schedule: { include: { medication: { include: { member: true } } } } },
+let running = false;
+// Materializes/flags doses, then pushes caregivers about newly MISSED doses. Rows are
+// claimed (notifiedAt set) BEFORE sending so overlapping runs can't double-notify.
+export async function runDoseCheck() {
+  if (running) return;
+  running = true;
+  try {
+    const members = await prisma.medication.findMany({
+      where: { active: true },
+      select: { memberId: true },
+      distinct: ["memberId"],
     });
-    if (newlyMissed.length === 0) continue;
+    for (const { memberId } of members) {
+      await materializeAndFlagDoses(memberId);
 
-    const caregivers = await prisma.membership.findMany({
-      where: { familyId: newlyMissed[0].schedule.medication.member.familyId, role: { in: ["ADMIN", "CAREGIVER"] } },
-      include: { user: { include: { pushTokens: true } } },
-    });
-    const tokens = caregivers.flatMap((m) => m.user?.pushTokens.map((t) => t.expoToken) ?? []);
+      const claimAt = new Date();
+      const { count } = await prisma.doseLog.updateMany({
+        where: { schedule: { medication: { memberId } }, status: "MISSED", notifiedAt: null },
+        data: { notifiedAt: claimAt },
+      });
+      if (count === 0) continue;
 
-    for (const dose of newlyMissed) {
+      const member = await prisma.memberProfile.findUniqueOrThrow({ where: { id: memberId }, select: { familyId: true } });
+      const tokens = (await caregiverTokensByFamily([member.familyId])).get(member.familyId) ?? [];
       await sendExpoPush(
         tokens,
         "Missed dose",
-        `${dose.schedule.medication.member.name} missed ${dose.schedule.medication.name} (${new Date(dose.dueAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })})`
+        count === 1 ? "A dose was missed. Open FamilyHealth to see details." : `${count} doses were missed. Open FamilyHealth to see details.`
       );
     }
-    await prisma.doseLog.updateMany({
-      where: { id: { in: newlyMissed.map((d) => d.id) } },
-      data: { notifiedAt: new Date() },
-    });
+    await runRefillCheck();
+  } finally {
+    running = false;
+  }
+}
+
+const REFILL_DAYS_THRESHOLD = 5;
+
+// Pushes caregivers once when a medication has <= 5 days of supply left. Re-armed when
+// pills are topped up (PATCH /medications/:id clears notifiedAt).
+export async function runRefillCheck() {
+  const refills = await prisma.refill.findMany({
+    where: { notifiedAt: null, medication: { active: true } },
+    include: { medication: { include: { schedules: true, member: { select: { familyId: true } } } } },
+  });
+  const low = refills.filter((r) => {
+    const perDay = r.medication.schedules.reduce((sum, s) => sum + s.timesOfDay.length * s.quantity, 0);
+    return perDay > 0 && r.pillsRemaining <= perDay * REFILL_DAYS_THRESHOLD;
+  });
+  if (low.length === 0) return;
+
+  const { count } = await prisma.refill.updateMany({
+    where: { id: { in: low.map((r) => r.id) }, notifiedAt: null },
+    data: { notifiedAt: new Date() },
+  });
+  if (count === 0) return;
+  const byFamily = await caregiverTokensByFamily([...new Set(low.map((r) => r.medication.member.familyId))]);
+  const perFamily = new Map<string, number>();
+  for (const r of low) perFamily.set(r.medication.member.familyId, (perFamily.get(r.medication.member.familyId) ?? 0) + 1);
+  for (const [familyId, n] of perFamily) {
+    await sendExpoPush(byFamily.get(familyId) ?? [], "Refill needed", `${n} medication${n > 1 ? "s are" : " is"} running low. Open FamilyHealth to see which.`);
   }
 }
 
 const VACCINE_REMINDER_WINDOW_MS = 14 * 24 * 3600 * 1000;
 
-// Pushes caregivers once per vaccination that's due within 14 days or already overdue
-// (notifiedAt still null covers both — never re-sent once flagged).
+// Pushes caregivers once per vaccination that's due within 14 days or already overdue.
 export async function runVaccineCheck() {
-  const due = await prisma.vaccination.findMany({
-    where: { status: "UPCOMING", notifiedAt: null, dueDate: { lt: new Date(Date.now() + VACCINE_REMINDER_WINDOW_MS) } },
-    include: { member: true },
-  });
+  const where = { status: "UPCOMING" as const, notifiedAt: null, dueDate: { lt: new Date(Date.now() + VACCINE_REMINDER_WINDOW_MS) } };
+  const due = await prisma.vaccination.findMany({ where, include: { member: { select: { familyId: true } } } });
   if (due.length === 0) return;
-
-  const codes = await prisma.vaccineSchedule.findMany({ where: { code: { in: due.map((v) => v.vaccineCode) } } });
-  const nameByCode = new Map(codes.map((c) => [c.code, c.name]));
-
-  const familyIds = [...new Set(due.map((v) => v.member.familyId))];
-  const caregivers = await prisma.membership.findMany({
-    where: { familyId: { in: familyIds }, role: { in: ["ADMIN", "CAREGIVER"] } },
-    include: { user: { include: { pushTokens: true } } },
+  const { count } = await prisma.vaccination.updateMany({
+    where: { ...where, id: { in: due.map((v) => v.id) } },
+    data: { notifiedAt: new Date() },
   });
-  const tokensByFamily = new Map<string, string[]>();
-  for (const c of caregivers) {
-    const tokens = c.user?.pushTokens.map((t) => t.expoToken) ?? [];
-    tokensByFamily.set(c.familyId, [...(tokensByFamily.get(c.familyId) ?? []), ...tokens]);
-  }
+  if (count === 0) return;
 
+  const byFamily = await caregiverTokensByFamily([...new Set(due.map((v) => v.member.familyId))]);
+  const perFamily = new Map<string, { n: number; overdue: boolean }>();
   for (const v of due) {
-    const overdue = v.dueDate < new Date();
+    const cur = perFamily.get(v.member.familyId) ?? { n: 0, overdue: false };
+    perFamily.set(v.member.familyId, { n: cur.n + 1, overdue: cur.overdue || v.dueDate < new Date() });
+  }
+  for (const [familyId, { n, overdue }] of perFamily) {
     await sendExpoPush(
-      tokensByFamily.get(v.member.familyId) ?? [],
+      byFamily.get(familyId) ?? [],
       overdue ? "Vaccine overdue" : "Vaccine due soon",
-      `${v.member.name}: ${nameByCode.get(v.vaccineCode) ?? v.vaccineCode} due ${v.dueDate.toISOString().slice(0, 10)}`
+      `${n} vaccination${n > 1 ? "s need" : " needs"} attention. Open FamilyHealth to see details.`
     );
   }
-  await prisma.vaccination.updateMany({ where: { id: { in: due.map((v) => v.id) } }, data: { notifiedAt: new Date() } });
 }
