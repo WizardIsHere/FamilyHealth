@@ -6,7 +6,9 @@
     "strict": true,
     "esModuleInterop": true,
     "skipLibCheck": true,
-    "noEmit": true
+    "noEmit": true,
+    // tsx reads this, so local runs use the shared source; deployed Node uses its built dist/index.mjs.
+    "paths": { "@familyhealth/shared": ["../../packages/shared/src/index.ts"] }
   },
   "include": ["src", "../../packages/shared/src"]
 }

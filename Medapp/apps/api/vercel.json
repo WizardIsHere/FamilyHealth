@@ -2,6 +2,6 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "express",
   "installCommand": "cd ../.. && npm ci",
-  "buildCommand": "../../node_modules/.bin/prisma generate && DATABASE_URL=\"${DATABASE_URL_UNPOOLED:-$DATABASE_URL}\" ../../node_modules/.bin/prisma migrate deploy",
+  "buildCommand": "npm run build -w @familyhealth/shared --prefix ../.. && ../../node_modules/.bin/prisma generate &&DATABASE_URL=\"${DATABASE_URL_UNPOOLED:-$DATABASE_URL}\" ../../node_modules/.bin/prisma migrate deploy",
   "crons": [{ "path": "/cron/daily", "schedule": "45 2 * * *" }]
 }
