@@ -119,7 +119,7 @@ export function Avatar3D({
   member,
   size = 56,
 }: {
-  member: Pick<MemberProfileDto, "name" | "sex" | "dob">;
+  member: Pick<MemberProfileDto, "name" | "sex" | "dob"> & { id?: string };
   size?: number;
 }) {
   const spec = useMemo(
@@ -127,7 +127,7 @@ export function Avatar3D({
     [member.name, member.sex, member.dob]
   );
   return (
-    <GLBoundary fallback={<Avatar name={member.name} size={size} />}>
+    <GLBoundary fallback={<Avatar name={member.name} size={size} seed={member.id} />}>
       <View
         style={{ width: size, height: size, borderRadius: size / 2, overflow: "hidden", backgroundColor: spec.shirt + "26" }}
         pointerEvents="none"

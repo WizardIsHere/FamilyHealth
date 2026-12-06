@@ -1,71 +1,132 @@
-import { View } from "react-native";
-import { useLocalSearchParams } from "expo-router";
-import { useQuery } from "@tanstack/react-query";
-import type { LabReportDto } from "@familyhealth/shared";
-import { api } from "../api/client";
+import { View, Text, ActivityIndicator } from "react-native";
+import { router, useLocalSearchParams } from "expo-router";
+import type { LabFlag, LabResultDto } from "@familyhealth/shared";
+import { useReport, useMember } from "../api/hooks";
 import { useTheme } from "../theme/useTheme";
 import { space } from "../theme/tokens";
-import { Screen, Title, Body, Card, StatusBadge } from "../ui";
+import { dayParts, MONTHS, WEEKDAYS } from "../lib/dates";
+import { flagCounts } from "../components/rows";
+import { Icon, type IconName } from "../components/Icon";
+import { Screen, TopBar, SectionHead, T, Notice, Button, SkeletonRows, ErrorRetry } from "../ui";
 
-const FLAG_STATUS = {
-  NORMAL: "green",
-  LOW: "amber",
-  HIGH: "amber",
-  CRITICAL: "red",
-  UNKNOWN: "amber",
-} as const;
+const ORDER: Record<LabFlag, number> = { CRITICAL: 0, HIGH: 1, LOW: 1, UNKNOWN: 2, NORMAL: 3 };
+
+function FlagWord({ flag }: { flag: LabFlag }) {
+  const { t, font } = useTheme();
+  const map: Record<LabFlag, { label: string; icon: IconName; color: string; text: string }> = {
+    CRITICAL: { label: "Critical", icon: "urgent", color: t.red, text: t.red },
+    HIGH: { label: "High", icon: "attention", color: t.saffron, text: t.ink },
+    LOW: { label: "Low", icon: "attention", color: t.saffron, text: t.ink },
+    NORMAL: { label: "Normal", icon: "check", color: t.blue, text: t.inkMuted },
+    UNKNOWN: { label: "Not rated", icon: "info", color: t.inkMuted, text: t.inkMuted },
+  };
+  const m = map[flag];
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+      <Icon name={m.icon} size={15} color={m.color} strokeWidth={2.2} />
+      <Text style={{ fontFamily: font.cBold, fontSize: 13, letterSpacing: 1.2, textTransform: "uppercase", color: m.text }}>{m.label}</Text>
+    </View>
+  );
+}
+
+function ResultRow({ r }: { r: LabResultDto }) {
+  const { t, font } = useTheme();
+  const range = r.refLow !== null && r.refHigh !== null ? `Normal ${r.refLow} to ${r.refHigh}` : r.refHigh !== null ? `Normal below ${r.refHigh}` : r.refLow !== null ? `Normal above ${r.refLow}` : "No range on the report";
+  const out = r.flag !== "NORMAL" && r.flag !== "UNKNOWN";
+  return (
+    <View
+      accessible
+      accessibilityLabel={`${r.testName}: ${r.value}${r.unit ? ` ${r.unit}` : ""}, ${r.flag.toLowerCase()}. ${range}`}
+      style={{ flexDirection: "row", alignItems: "center", paddingVertical: space(3), minHeight: 64, borderBottomWidth: 1, borderColor: t.rule }}
+    >
+      <View style={{ flex: 1, paddingRight: space(3) }}>
+        <T v="strong">{r.testName}</T>
+        <T v="small" muted>{range}</T>
+      </View>
+      <View style={{ alignItems: "flex-end", gap: 2 }}>
+        <Text style={{ fontFamily: font.cBold, fontSize: 24, color: r.flag === "CRITICAL" ? t.red : t.ink, fontVariant: ["tabular-nums"] }}>
+          {r.value}
+          {r.unit ? <Text style={{ fontFamily: font.cMedium, fontSize: 14, color: t.inkMuted }}>{` ${r.unit}`}</Text> : null}
+        </Text>
+        {out || r.flag === "UNKNOWN" ? <FlagWord flag={r.flag} /> : <FlagWord flag="NORMAL" />}
+      </View>
+    </View>
+  );
+}
 
 export default function Report() {
   const { reportId } = useLocalSearchParams<{ reportId: string }>();
-  const { t } = useTheme();
+  const { t, font } = useTheme();
+  const report = useReport(reportId);
+  const { member } = useMember(report.data?.memberId);
 
-  const report = useQuery({
-    queryKey: ["report", reportId],
-    queryFn: () => api.get<LabReportDto>(`/reports/${reportId}`),
-    refetchInterval: (query) => (query.state.data && query.state.data.status !== "READY" && query.state.data.status !== "FAILED" ? 3000 : false),
-  });
+  if (report.isPending) return <Screen><TopBar /><SkeletonRows rows={6} /></Screen>;
+  if (report.isError || !report.data) return <Screen><TopBar /><ErrorRetry text="Could not load this report." onRetry={() => report.refetch()} /></Screen>;
 
-  if (report.isPending) return <Screen><Body muted>Loading...</Body></Screen>;
-  if (report.isError || !report.data) return <Screen><Body>Could not load this report.</Body></Screen>;
   const r = report.data;
+  const date = (r.reportDate ?? r.createdAt).slice(0, 10);
+  const { d, m, y, dow } = dayParts(date);
+  const { critical, outside } = flagCounts(r);
+  const sorted = [...r.results].sort((a, b) => ORDER[a.flag] - ORDER[b.flag]);
+  const busy = r.status === "UPLOADED" || r.status === "PROCESSING";
 
   return (
     <Screen>
-      <Title>{r.reportDate ?? "Lab report"}</Title>
+      <TopBar title={member ? `${member.name}'s report` : "Lab report"} />
+      <View style={{ flexDirection: "row", alignItems: "flex-end", gap: space(3), paddingBottom: space(3), borderBottomWidth: 2, borderColor: t.ink }}>
+        <Text style={{ fontFamily: font.cBlack, fontSize: 80, lineHeight: 72, color: t.ink, letterSpacing: -2 }}>{d}</Text>
+        <View style={{ flex: 1, paddingBottom: 4 }}>
+          <T v="title">Lab report</T>
+          <Text style={{ fontFamily: font.cSemibold, fontSize: 14, letterSpacing: 2.2, color: t.red, textTransform: "uppercase", marginTop: 4 }}>{`${WEEKDAYS[dow]}, ${MONTHS[m]} ${y}`}</Text>
+        </View>
+      </View>
 
-      {r.status === "UPLOADED" || r.status === "PROCESSING" ? (
-        <Card><Body muted>Reading your report and summarizing the results...</Body></Card>
+      {busy ? (
+        <View style={{ paddingVertical: space(8), alignItems: "flex-start", gap: space(3) }}>
+          <ActivityIndicator color={t.blue} />
+          <T v="strong">Reading the report</T>
+          <T muted>Finding each value and checking it against the normal range. This page updates on its own.</T>
+        </View>
       ) : r.status === "FAILED" ? (
-        <Card><Body>Couldn't read this report — try a clearer photo.</Body></Card>
+        <View>
+          <Notice tone="urgent" title="Could not read this photo" text="Try again with the whole page flat, in good light, without glare." />
+          {member ? <Button label="Upload again" icon="camera" onPress={() => router.replace({ pathname: "/upload-report", params: { memberId: member.id } })} /> : null}
+        </View>
       ) : (
         <>
-          {r.summary && (
-            <Card>
-              <Body>{r.summary}</Body>
-            </Card>
-          )}
-          {r.results.map((res, i) => (
-            <Card key={i}>
-              <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-                <View style={{ flex: 1 }}>
-                  <Body>{res.testName}</Body>
-                  <Body muted>
-                    {res.value}
-                    {res.unit ? ` ${res.unit}` : ""}
-                    {res.refLow !== null && res.refHigh !== null ? ` (ref ${res.refLow}-${res.refHigh})` : ""}
-                  </Body>
-                </View>
-                <StatusBadge status={FLAG_STATUS[res.flag]} label={res.flag === "UNKNOWN" ? "NOT RATED" : res.flag} />
-              </View>
-            </Card>
+          {critical || outside ? (
+            <View style={{ flexDirection: "row", gap: space(6), paddingVertical: space(4), borderBottomWidth: 1, borderColor: t.rule }}>
+              {critical ? <Tally n={critical} label="Critical" color={t.red} /> : null}
+              {outside ? <Tally n={outside} label="Outside range" color={t.ink} /> : null}
+              <Tally n={r.results.length - critical - outside} label="In range" color={t.inkMuted} />
+            </View>
+          ) : null}
+
+          {r.summary ? (
+            <View>
+              <SectionHead title="In plain words" />
+              <T style={{ marginTop: space(3), fontSize: 17, lineHeight: 26 }}>{r.summary.replace(/\s*This is not medical advice[\s\S]*$/i, "").trim()}</T>
+            </View>
+          ) : null}
+
+          <SectionHead title="Results" meta={`${r.results.length} values`} />
+          {sorted.map((res, i) => (
+            <ResultRow key={i} r={res} />
           ))}
         </>
       )}
 
-      <Body muted style={{ marginTop: space(4), fontSize: 12 }}>
-        This summary is generated by AI to help you understand your report. It is not medical advice — always
-        discuss results with your doctor.
-      </Body>
+      <Notice text="Generated to help you understand the report. It is not medical advice. Discuss results, especially anything marked critical, with a doctor." />
     </Screen>
+  );
+}
+
+function Tally({ n, label, color }: { n: number; label: string; color: string }) {
+  const { font } = useTheme();
+  return (
+    <View>
+      <Text style={{ fontFamily: font.cBold, fontSize: 34, lineHeight: 36, color, fontVariant: ["tabular-nums"] }}>{n}</Text>
+      <T v="caption" muted>{label}</T>
+    </View>
   );
 }

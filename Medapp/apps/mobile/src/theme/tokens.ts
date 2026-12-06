@@ -1,77 +1,103 @@
-// Palette: Indigo + Emerald — modern, premium, trustworthy (the health/fintech-adjacent
-// direction users actually responded to, after warm terracotta/orange read as off-brand
-// for a health app). Indigo is the one interactive accent; green/amber/red are
-// semantic-only (dose/lab/vaccine status), never decorative, and status is always
-// icon + text label, never color alone.
-export const color = {
-  light: {
-    bg: "#FAFAFA",
-    surface: "#FFFFFF",
-    text: "#18181B",
-    textMuted: "#71717A",
-    border: "#E4E4E7",
-    accent: "#4F46E5",
-    accentText: "#FFFFFF",
-    secondary: "#059669",
-    secondaryText: "#FFFFFF",
-    danger: "#DC2626",
-    warning: "#D97706",
-    success: "#059669",
-  },
-  dark: {
-    bg: "#121214",
-    surface: "#1C1C1F",
-    text: "#F4F4F5",
-    textMuted: "#A1A1AA",
-    border: "#2E2E33",
-    accent: "#818CF8",
-    accentText: "#1E1B4B",
-    secondary: "#34D399",
-    secondaryText: "#042F2E",
-    danger: "#F87171",
-    warning: "#FBBF24",
-    success: "#34D399",
-  },
+// Wall Calendar world: the Kalnirnay-style two-colour print calendar on an Indian
+// kitchen wall. Print black ink and Sunday red on calendar white; every entry and the
+// primary action in ballpoint blue; almanac saffron for attention. Status is always
+// a drawn glyph plus a word, never colour alone.
+
+export type Theme = {
+  paper: string; // ground
+  paperSunk: string; // inputs, sheets' inner wells
+  ink: string; // primary text, rules
+  inkMuted: string; // secondary text
+  placeholder: string; // example text inside empty fields; lighter than any real value
+  rule: string; // hairlines
+  red: string; // urgent, missed, Sundays
+  redTint: string;
+  blue: string; // entries + primary action
+  blueTint: string;
+  onBlue: string;
+  saffron: string; // attention
+  saffronTint: string;
+  onSaffron: string;
+  scrim: string;
 };
 
-export type Theme = typeof color.light;
+const light: Theme = {
+  paper: "#FFFFFF",
+  paperSunk: "#F4F3F1",
+  ink: "#161616",
+  inkMuted: "#62605C",
+  placeholder: "#A19E98",
+  rule: "#E4E1DC",
+  red: "#D7261E",
+  redTint: "#FCE8E6",
+  blue: "#1F4FA8",
+  blueTint: "#E8EEF9",
+  onBlue: "#FFFFFF",
+  saffron: "#F0A202",
+  saffronTint: "#FDF1D6",
+  onSaffron: "#161616",
+  scrim: "rgba(22,22,22,0.45)",
+};
 
-// Member Mode: AAA body-text contrast + 1.4x type scale + darker accent (stronger button contrast).
+// The same calendar read at night: ink ground, paper text, inks lifted for contrast.
+const dark: Theme = {
+  paper: "#141414",
+  paperSunk: "#1E1E1E",
+  ink: "#F2F0EC",
+  inkMuted: "#A9A6A0",
+  placeholder: "#6F6C67",
+  rule: "#2E2D2B",
+  red: "#FF6A5E",
+  redTint: "#3A1C1A",
+  blue: "#93B2FF",
+  blueTint: "#1B2540",
+  onBlue: "#0B1A3A",
+  saffron: "#F5B53A",
+  saffronTint: "#3A2C10",
+  onSaffron: "#161616",
+  scrim: "rgba(0,0,0,0.6)",
+};
+
+export const color = { light, dark };
+
+// Member Mode: AAA body contrast, 1.4x type, 64pt primary targets.
 export const memberMode = {
   fontScale: 1.4,
-  light: { ...color.light, text: "#000000", textMuted: "#27272A", border: "#7A7A7A", accent: "#3730A3" },
-  dark: { ...color.dark, text: "#FFFFFF", textMuted: "#E4E4E7", border: "#8A8A8A", accent: "#A5B4FC", accentText: "#1E1B4B" },
+  light: { ...light, inkMuted: "#3B3A37", rule: "#BDBAB4", blue: "#163C85" },
+  dark: { ...dark, inkMuted: "#D6D3CD", rule: "#55524D" },
 };
 
-// Lexend for headings (researched for reading proficiency — matters for Member Mode's
-// older users), Source Sans 3 for body copy.
 export const font = {
-  regular: "SourceSans3_400Regular",
-  medium: "SourceSans3_500Medium",
-  semibold: "SourceSans3_600SemiBold",
-  bold: "SourceSans3_700Bold",
-  heading: "Lexend_700Bold",
-  headingSemibold: "Lexend_600SemiBold",
+  regular: "Barlow_400Regular",
+  medium: "Barlow_500Medium",
+  semibold: "Barlow_600SemiBold",
+  bold: "Barlow_700Bold",
+  // Condensed: numerals, dates, tracked caps headings, status words
+  cMedium: "BarlowCondensed_500Medium",
+  cSemibold: "BarlowCondensed_600SemiBold",
+  cBold: "BarlowCondensed_700Bold",
+  cBlack: "BarlowCondensed_800ExtraBold",
 };
 
-export const radius = { card: 16, pill: 999 };
+// One type family, strict scale steps (the specimen's discipline).
+export const type = {
+  numeral: 112, // the calendar date
+  display: 40, // big counts and member-mode time
+  title: 26,
+  heading: 14, // tracked condensed caps section heads
+  body: 16,
+  small: 13,
+  caption: 11,
+};
+
+// 8pt cell grid; space(1) = 4 for hairline tweaks, space(2) = one cell.
 export const space = (n: number) => n * 4;
+export const gutter = 20;
+export const radius = { input: 10, sheet: 20, pill: 999 };
 export const minTouch = 44;
+export const memberTouch = 64;
 
-// Subtle elevation so cards read as raised surfaces, not flat outlines.
-export const shadow = {
-  card: {
-    shadowColor: "#18181B",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.06,
-    shadowRadius: 8,
-    elevation: 2,
-  },
-  raised: {
-    shadowColor: "#18181B",
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.12,
-    shadowRadius: 16,
-    elevation: 6,
-  },
-};
+// Avatar discs: inks from the calendar's own print, never status colours.
+// Identity tones for people. Kept clear of the status colours (red, ballpoint blue, saffron)
+// so a person's disc never reads as an alert or an action. All carry white text at 4.5:1+.
+export const avatarInks = ["#161616", "#6B4A2B", "#2F5D50", "#74365C", "#46566A", "#8A5A12"];

@@ -6,6 +6,7 @@ import { medicationsRouter } from "./medications.js";
 import { pushTokensRouter, runDoseCheck, runVaccineCheck } from "./notifications.js";
 import { reportsRouter, resumePendingReports } from "./reports.js";
 import { vaccinationsRouter } from "./vaccinations.js";
+import { overviewRouter } from "./overview.js";
 
 const app = express();
 app.disable("x-powered-by");
@@ -41,6 +42,7 @@ app.use(medicationsRouter);
 app.use("/push-tokens", pushTokensRouter);
 app.use(reportsRouter);
 app.use(vaccinationsRouter);
+app.use(overviewRouter);
 
 app.use((err: Error, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
   console.error(err);

@@ -3,8 +3,8 @@
   "main": "expo-router/entry",
   "version": "1.0.0",
   "dependencies": {
-    "@expo-google-fonts/lexend": "^0.4.1",
-    "@expo-google-fonts/source-sans-3": "^0.4.2",
+    "@expo-google-fonts/barlow": "^0.4.1",
+    "@expo-google-fonts/barlow-condensed": "^0.4.1",
     "@expo/ui": "~57.0.9",
     "@expo/vector-icons": "^15.0.2",
     "@familyhealth/shared": "*",

@@ -144,6 +144,55 @@ export type DoseDto = {
   dueAt: string;
   status: DoseStatus;
   takenAt: string | null;
+  quantity?: number;
+  /** Projected from the schedule for a future day; not actionable yet. */
+  planned?: boolean;
+};
+
+// ---- overview (caregiver home: today across everyone) ----
+export type Severity = "red" | "amber" | "green";
+
+export type AlertKind = "MISSED_DOSE" | "REFILL_LOW" | "VACCINE_DUE" | "VACCINE_OVERDUE" | "LAB_FLAG";
+
+export type AlertDto = {
+  id: string;
+  kind: AlertKind;
+  severity: Exclude<Severity, "green">;
+  memberId: string;
+  memberName: string;
+  title: string;
+  detail: string;
+  /** id of the dose, medication, vaccination or report the alert is about */
+  targetId: string;
+};
+
+export type OverviewDoseDto = DoseDto & { memberId: string; memberName: string };
+
+export type StockDto = {
+  medicationId: string;
+  memberId: string;
+  memberName: string;
+  name: string;
+  strength: string | null;
+  pillsRemaining: number;
+  perDay: number;
+  daysLeft: number | null;
+};
+
+export type MemberSummaryDto = MemberProfileDto & {
+  familyName: string;
+  role: Role; // caller's role in this member's family
+  status: Severity;
+  dosesToday: { total: number; taken: number; missed: number };
+};
+
+export type OverviewDto = {
+  date: string; // YYYY-MM-DD the doses belong to
+  today: string; // YYYY-MM-DD "today" in the family's timezone
+  members: MemberSummaryDto[];
+  doses: OverviewDoseDto[];
+  alerts: AlertDto[];
+  stock: StockDto[];
 };
 
 // ---- lab reports ----
