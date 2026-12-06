@@ -1,5 +1,5 @@
-import { useEffect } from "react";
-import { Stack } from "expo-router";
+import { useEffect, useRef } from "react";
+import { Stack, router, usePathname } from "expo-router";
 import { View, ActivityIndicator, Platform, useColorScheme } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { SafeAreaProvider } from "react-native-safe-area-context";
@@ -29,6 +29,26 @@ if (Platform.OS !== "web") {
       shouldSetBadge: false,
     }),
   });
+}
+
+/**
+ * Member Mode ends only by its press and hold. Leaving its screen another way used to
+ * keep it on, so the caregiver screens showed in its large type. On the web (the
+ * browser's Back button) leaving the screen now ends it; on a phone, the app goes
+ * straight back to Member Mode.
+ */
+function MemberModeGuard() {
+  const pathname = usePathname();
+  const previous = useRef(pathname);
+  useEffect(() => {
+    const left = previous.current === "/member-mode" && pathname !== "/member-mode";
+    previous.current = pathname;
+    const { memberMode, memberModeId, setMemberMode } = useSession.getState();
+    if (!left || !memberMode) return;
+    if (Platform.OS === "web") setMemberMode(false);
+    else router.replace({ pathname: "/member-mode", params: memberModeId ? { memberId: memberModeId } : {} });
+  }, [pathname]);
+  return null;
 }
 
 export default function RootLayout() {
@@ -72,6 +92,7 @@ export default function RootLayout() {
         </Stack>
         <UndoBar />
         <DoseReminders />
+        <MemberModeGuard />
       </QueryClientProvider>
     </SafeAreaProvider>
   );

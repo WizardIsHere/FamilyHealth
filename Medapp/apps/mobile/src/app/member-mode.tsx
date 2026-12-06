@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { View, Text, Pressable, RefreshControl, useWindowDimensions } from "react-native";
+import { View, Text, Pressable, RefreshControl, useWindowDimensions, Platform, BackHandler } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { useMemberDoses, useMember, useDoseAction } from "../api/hooks";
 import { useSession } from "../stores/session";
@@ -36,6 +36,14 @@ export default function MemberMode() {
   const doses = useMemberDoses(memberId, today);
   const act = useDoseAction();
   const { width } = useWindowDimensions();
+
+  // Android's back button stays in Member Mode when there is a screen behind it to fall
+  // back to; with nothing behind, it closes the app as usual. Only the press and hold exits.
+  useEffect(() => {
+    if (Platform.OS !== "android") return;
+    const sub = BackHandler.addEventListener("hardwareBackPress", () => router.canGoBack());
+    return () => sub.remove();
+  }, []);
 
   // Keep "due now" honest while the phone sits on the table.
   useEffect(() => {
