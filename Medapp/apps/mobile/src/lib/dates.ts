@@ -94,11 +94,18 @@ export function slotOf(iso: string): Slot {
   return "Night";
 }
 
-export function ageLabel(dob: string, today = todayDay()): string {
+export function ageInYears(dob: string, today = todayDay()): number {
   const a = parseDay(dob);
   const b = parseDay(today);
   let years = b.getFullYear() - a.getFullYear();
   if (b.getMonth() < a.getMonth() || (b.getMonth() === a.getMonth() && b.getDate() < a.getDate())) years--;
+  return years;
+}
+
+export function ageLabel(dob: string, today = todayDay()): string {
+  const a = parseDay(dob);
+  const b = parseDay(today);
+  const years = ageInYears(dob, today);
   if (years >= 2) return `${years} years`;
   const months = (b.getFullYear() - a.getFullYear()) * 12 + b.getMonth() - a.getMonth() - (b.getDate() < a.getDate() ? 1 : 0);
   return `${Math.max(0, months)} ${months === 1 ? "month" : "months"}`;

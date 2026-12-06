@@ -7,9 +7,9 @@ import { api, ApiError } from "../../api/client";
 import { useFamilies } from "../../api/hooks";
 import { useSession } from "../../stores/session";
 import { useTheme } from "../../theme/useTheme";
-import { space } from "../../theme/tokens";
-import { Icon } from "../../components/Icon";
-import { Screen, PageTitle, SectionHead, T, Row, Sheet, Button, Avatar, InlineError, Notice } from "../../ui";
+import { space, tiles } from "../../theme/tokens";
+import { MemberAvatar } from "../../components/MemberAvatar";
+import { Screen, PageTitle, SectionHead, T, Row, Sheet, Button, Avatar, InlineError, Notice, IconTile } from "../../ui";
 
 export default function Settings() {
   const { t } = useTheme();
@@ -70,7 +70,7 @@ export default function Settings() {
       <SectionHead title="For a parent's phone" />
       <Row
         onPress={() => (members.length === 1 ? enterMemberMode(members[0].id) : setChooser(true))}
-        leading={<Icon name="eye" color={t.ink} />}
+        leading={<IconTile icon="eye" color={tiles.violet} />}
         title="Member Mode"
         subtitle="Large type and one big button per medicine. Set this phone up for one person."
         accessibilityLabel="Turn on Member Mode"
@@ -79,13 +79,13 @@ export default function Settings() {
       <SectionHead title="Your data" />
       <Row
         onPress={() => exportData.mutate()}
-        leading={<Icon name="download" color={t.ink} />}
+        leading={<IconTile icon="download" color={tiles.blue} />}
         title={exportData.isPending ? "Preparing your export" : "Export everything"}
         subtitle="Medicines, doses, reports and vaccines as one file"
       />
       <Row
         onPress={() => setConfirmDelete(true)}
-        leading={<Icon name="trash" color={t.red} />}
+        leading={<IconTile icon="trash" color={tiles.red} />}
         title={<T v="strong" color={t.red}>Delete my account</T>}
         subtitle="Removes your login. Family records stay while other caregivers remain."
       />
@@ -98,7 +98,7 @@ export default function Settings() {
           await signOut();
           router.replace("/login");
         }}
-        leading={<Icon name="logout" color={t.ink} />}
+        leading={<IconTile icon="logout" color={tiles.slate} />}
         title="Sign out"
         chevron={false}
       />
@@ -116,7 +116,7 @@ export default function Settings() {
           <T muted style={{ marginTop: space(4) }}>Add a family member first.</T>
         ) : (
           members.map((m) => (
-            <Row key={m.id} leading={<Avatar name={m.name} size={40} seed={m.id} />} title={m.name} subtitle={m.relation} onPress={() => enterMemberMode(m.id)} />
+            <Row key={m.id} leading={<MemberAvatar member={m} size={44} />} title={m.name} subtitle={m.relation} onPress={() => enterMemberMode(m.id)} />
           ))
         )}
       </Sheet>

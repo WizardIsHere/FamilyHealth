@@ -21,12 +21,12 @@ async function main() {
     data: { name: "Iyer family (demo)", createdBy: user.id, memberships: { create: { userId: user.id, role: "ADMIN" } } },
   });
 
-  const member = (name: string, dob: string, sex: "MALE" | "FEMALE", relation: string) =>
-    prisma.memberProfile.create({ data: { familyId: family.id, name, dob: new Date(dob), sex, relation, timezone: TZ } });
+  const member = (name: string, dob: string, sex: "MALE" | "FEMALE", relation: string, avatarStyle: string) =>
+    prisma.memberProfile.create({ data: { familyId: family.id, name, dob: new Date(dob), sex, relation, timezone: TZ, avatarStyle } });
 
-  const amma = await member("Amma", "1957-03-14", "FEMALE", "Mother");
-  const appa = await member("Appa", "1953-09-02", "MALE", "Father");
-  const aarav = await member("Aarav", "2022-06-18", "MALE", "Son");
+  const amma = await member("Amma", "1957-03-14", "FEMALE", "Mother", "old_woman:medium");
+  const appa = await member("Appa", "1953-09-02", "MALE", "Father", "old_man:medium-dark");
+  const aarav = await member("Aarav", "2022-06-18", "MALE", "Son", "boy:medium");
   await generateVaccinationsForChild(aarav.id, aarav.dob);
 
   // Mark the vaccines due long ago as given, leave the recent ones upcoming.

@@ -6,13 +6,14 @@ import type { FamilyDto, MemberSummaryDto } from "@familyhealth/shared";
 import { api, ApiError } from "../../api/client";
 import { useFamilies, useOverview } from "../../api/hooks";
 import { useTheme } from "../../theme/useTheme";
-import { space } from "../../theme/tokens";
+import { space, tiles } from "../../theme/tokens";
 import { todayDay, ageLabel } from "../../lib/dates";
-import { Avatar3D } from "../../components/Avatar3D";
 import { Icon } from "../../components/Icon";
+import { MemberAvatar, useHue } from "../../components/MemberAvatar";
 import { SeverityLine } from "../../components/rows";
 import { InviteSheet } from "../../components/InviteSheet";
-import { Screen, PageTitle, SectionHead, T, Row, Button, Field, InlineError, SkeletonRows, ErrorRetry } from "../../ui";
+import { Screen, PageTitle, SectionHead, T, Row, Button, Field, InlineError, SkeletonRows, ErrorRetry, IconTile } from "../../ui";
+import { Art } from "../../components/Art";
 
 const ROLE_LABEL = { ADMIN: "You manage this family", CAREGIVER: "You are a caregiver", MEMBER: "Your own profile" } as const;
 
@@ -46,30 +47,13 @@ export default function Family() {
               {f.members.length === 0 ? (
                 <T muted style={{ paddingVertical: space(4) }}>No one added yet. Start with the person whose medicines you look after most.</T>
               ) : null}
-              {f.members.map((m) => {
-                const s = summaries.get(m.id);
-                return (
-                  <Pressable
-                    key={m.id}
-                    onPress={() => router.push({ pathname: "/member/[memberId]", params: { memberId: m.id } })}
-                    accessibilityRole="button"
-                    accessibilityLabel={`${m.name}, ${m.relation}`}
-                    style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: space(4), paddingVertical: space(3), borderBottomWidth: 1, borderColor: t.rule, opacity: pressed ? 0.6 : 1 })}
-                  >
-                    <Avatar3D member={m} size={60} />
-                    <View style={{ flex: 1 }}>
-                      <T v="title" style={{ fontSize: 21, lineHeight: 25 }}>{m.name}</T>
-                      <T v="small" muted>{`${m.relation}, ${ageLabel(m.dob.slice(0, 10))}`}</T>
-                      {s ? <SeverityLine status={s.status} taken={s.dosesToday.taken} total={s.dosesToday.total} /> : null}
-                    </View>
-                    <Icon name="chevronRight" size={18} color={t.inkMuted} />
-                  </Pressable>
-                );
-              })}
+              {f.members.map((m) => (
+                <MemberRow key={m.id} m={m} s={summaries.get(m.id)} />
+              ))}
               {canEdit ? (
                 <Row
                   onPress={() => router.push({ pathname: "/add-member", params: { familyId: f.id } })}
-                  leading={<Icon name="userPlus" color={t.blue} />}
+                  leading={<IconTile icon="userPlus" color={tiles.blue} />}
                   title={<T v="strong" color={t.blue}>Add a family member</T>}
                   chevron={false}
                 />
@@ -77,7 +61,7 @@ export default function Family() {
               {f.role === "ADMIN" ? (
                 <Row
                   onPress={() => setInvite(f)}
-                  leading={<Icon name="link" color={t.blue} />}
+                  leading={<IconTile icon="link" color={tiles.teal} />}
                   title={<T v="strong" color={t.blue}>Invite a caregiver</T>}
                   subtitle="A sibling or helper who shares the work"
                   chevron={false}
@@ -93,7 +77,7 @@ export default function Family() {
           <SectionHead title="Another family" />
           <Row
             onPress={() => router.push("/join")}
-            leading={<Icon name="key" color={t.ink} />}
+            leading={<IconTile icon="key" color={tiles.marigold} />}
             title="Join with an invite code"
             subtitle="Someone shared a code with you"
           />
@@ -102,6 +86,28 @@ export default function Family() {
 
       {invite ? <InviteSheet visible onClose={() => setInvite(null)} familyId={invite.id} /> : null}
     </Screen>
+  );
+}
+
+/** A person in the family: portrait on their marker colour, name, age, and how today is going. */
+function MemberRow({ m, s }: { m: FamilyDto["members"][number]; s?: MemberSummaryDto }) {
+  const { t } = useTheme();
+  const hue = useHue(m.id);
+  return (
+    <Pressable
+      onPress={() => router.push({ pathname: "/member/[memberId]", params: { memberId: m.id } })}
+      accessibilityRole="button"
+      accessibilityLabel={`${m.name}, ${m.relation}`}
+      style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: space(4), paddingVertical: space(3), borderBottomWidth: 1, borderColor: t.rule, opacity: pressed ? 0.6 : 1 })}
+    >
+      <MemberAvatar member={m} size={68} />
+      <View style={{ flex: 1 }}>
+        <T v="title" style={{ fontSize: 22, lineHeight: 26 }} color={hue.ink}>{m.name}</T>
+        <T v="small" muted>{`${m.relation}, ${ageLabel(m.dob.slice(0, 10))}`}</T>
+        {s ? <SeverityLine status={s.status} taken={s.dosesToday.taken} total={s.dosesToday.total} /> : null}
+      </View>
+      <Icon name="chevronRight" size={18} color={t.inkMuted} />
+    </Pressable>
   );
 }
 
@@ -120,7 +126,8 @@ function CreateFamily() {
   });
   return (
     <View>
-      <T v="title" style={{ marginTop: space(4) }}>Name your family</T>
+      <Art name="house" size={72} style={{ marginTop: space(4) }} />
+      <T v="title" style={{ marginTop: space(3) }}>Name your family</T>
       <T muted style={{ marginTop: space(2) }}>It is the heading on your shared calendar. You can add parents, children and other caregivers next.</T>
       <Field label="Family name" value={name} onChangeText={setName} placeholder="The Iyer family" returnKeyType="done" onSubmitEditing={() => name.trim() && create.mutate()} />
       <InlineError text={error} />

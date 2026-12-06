@@ -1,8 +1,8 @@
 import { Router } from "express";
 import { randomBytes } from "node:crypto";
-import { CreateFamilyInput, CreateMemberInput, CreateInviteInput } from "@familyhealth/shared";
+import { CreateFamilyInput, CreateMemberInput, CreateInviteInput, UpdateMemberInput } from "@familyhealth/shared";
 import { prisma } from "./db.js";
-import { requireAuth, requireFamilyRole } from "./middleware.js";
+import { requireAuth, requireFamilyRole, requireMemberRole } from "./middleware.js";
 import { generateVaccinationsForChild } from "./vaccinations.js";
 import { rateLimit } from "./lib/ratelimit.js";
 import { isValidTimezone } from "./lib/time.js";
@@ -13,7 +13,7 @@ familiesRouter.use(requireAuth);
 familiesRouter.get("/", async (req, res) => {
   const memberships = await prisma.membership.findMany({
     where: { userId: req.userId },
-    include: { family: { include: { members: true } } },
+    include: { family: { include: { members: { orderBy: { id: "asc" } } } } },
   });
   res.json(
     memberships.map((m) => ({
@@ -43,7 +43,7 @@ familiesRouter.post("/", async (req, res) => {
 });
 
 familiesRouter.get("/:familyId/members", requireFamilyRole("ADMIN", "CAREGIVER"), async (req, res) => {
-  const members = await prisma.memberProfile.findMany({ where: { familyId: String(req.params.familyId) } });
+  const members = await prisma.memberProfile.findMany({ where: { familyId: String(req.params.familyId) }, orderBy: { id: "asc" } });
   res.json(members.map(toMemberDto));
 });
 
@@ -60,6 +60,7 @@ familiesRouter.post("/:familyId/members", requireFamilyRole("ADMIN"), async (req
       dob,
       sex: input.data.sex,
       relation: input.data.relation,
+      avatarStyle: input.data.avatarStyle,
       ...(input.data.timezone ? { timezone: input.data.timezone } : {}),
     },
   });
@@ -90,6 +91,40 @@ familiesRouter.post("/:familyId/invites", requireFamilyRole("ADMIN"), async (req
     },
   });
   res.status(201).json({ code: invite.code, expiresAt: invite.expiresAt });
+});
+
+// Edit a profile. Only the family's admin changes who someone is.
+export const membersRouter = Router();
+membersRouter.use(requireAuth);
+
+membersRouter.patch("/:memberId", requireMemberRole("ADMIN"), async (req, res) => {
+  const input = UpdateMemberInput.safeParse(req.body ?? {});
+  if (!input.success) return res.status(400).json({ error: input.error.issues[0].message });
+  const memberId = String(req.params.memberId);
+  const before = await prisma.memberProfile.findUniqueOrThrow({ where: { id: memberId } });
+  const dob = input.data.dob ? new Date(input.data.dob) : undefined;
+  const member = await prisma.memberProfile.update({ where: { id: memberId }, data: { ...input.data, dob } });
+
+  // A corrected birth date moves every vaccine not yet given; one that becomes a child's also gets a schedule.
+  if (dob && dob.getTime() !== before.dob.getTime()) {
+    const pending = await prisma.vaccination.findMany({ where: { memberId, givenDate: null } });
+    const any = await prisma.vaccination.count({ where: { memberId } });
+    if (any === 0) await generateVaccinationsForChild(memberId, dob);
+    else if (pending.length) {
+      const weeks = new Map(
+        (await prisma.vaccineSchedule.findMany({ where: { code: { in: pending.map((v) => v.vaccineCode) } } })).map((s) => [s.code, s.dueAgeWeeks])
+      );
+      await prisma.$transaction(
+        pending.map((v) =>
+          prisma.vaccination.update({
+            where: { id: v.id },
+            data: { dueDate: new Date(dob.getTime() + (weeks.get(v.vaccineCode) ?? 0) * 7 * 24 * 3600 * 1000), notifiedAt: null },
+          })
+        )
+      );
+    }
+  }
+  res.json(toMemberDto(member));
 });
 
 export const invitesRouter = Router();
@@ -137,9 +172,10 @@ type MemberRow = {
   relation: string;
   isManaged: boolean;
   timezone: string;
+  avatarStyle: string | null;
 };
 
-function toMemberDto(m: MemberRow) {
+export function toMemberDto(m: MemberRow) {
   return {
     id: m.id,
     familyId: m.familyId,
@@ -149,5 +185,6 @@ function toMemberDto(m: MemberRow) {
     relation: m.relation,
     isManaged: m.isManaged,
     timezone: m.timezone,
+    avatarStyle: m.avatarStyle,
   };
 }

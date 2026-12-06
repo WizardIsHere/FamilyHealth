@@ -6,7 +6,9 @@ import { useTheme } from "../theme/useTheme";
 import { space } from "../theme/tokens";
 import { clock, dayParts, hhmmLabel, MONTHS_SHORT, WEEKDAYS_SHORT } from "../lib/dates";
 import { Icon, type IconName } from "./Icon";
-import { T, Avatar, StatusWord, PenRing, TakeButton, Sheet, Button, type DoseState } from "../ui";
+import { T, StatusWord, PenRing, TakeButton, Sheet, Button, ArtDisc, type DoseState } from "../ui";
+import { MemberAvatar, useHue } from "./MemberAvatar";
+import { Art, formArt } from "./Art";
 import { useDoseAction } from "../api/hooks";
 
 const DUE_WINDOW_MS = 60 * 60 * 1000;
@@ -17,15 +19,18 @@ export function doseState(dose: DoseDto, now = Date.now()): DoseState {
   return new Date(dose.dueAt).getTime() - now <= DUE_WINDOW_MS ? "PENDING" : "UPCOMING";
 }
 
-/** One calendar entry: time column, who, the medicine in blue ink, and its state. */
+/** One calendar entry: time column, who (or the medicine's picture), the medicine in blue ink, and its state. */
 export function DoseRow({ dose, who, memberId }: { dose: DoseDto; who?: string; memberId?: string }) {
-  const { t, font, fontScale } = useTheme();
+  const { t, font, fontScale, isMember } = useTheme();
+  const hue = useHue(memberId);
   const act = useDoseAction();
   const [open, setOpen] = useState(false);
   const state = doseState(dose);
   const { time, meridiem } = clock(dose.dueAt);
   const busy = act.isPending && act.variables?.id === dose.id;
   const name = `${dose.medicationName}${dose.strength ? ` ${dose.strength}` : ""}`;
+  const extras = [state === "PENDING" ? "due now" : null, dose.quantity && dose.quantity > 1 ? `${dose.quantity} tablets` : null].filter(Boolean);
+  const detail = extras.length ? extras.join(", ") : dose.takenAt ? `taken at ${clock(dose.takenAt).time} ${clock(dose.takenAt).meridiem}` : null;
 
   return (
     <>
@@ -41,15 +46,19 @@ export function DoseRow({ dose, who, memberId }: { dose: DoseDto; who?: string; 
           <Text style={{ fontFamily: font.cMedium, fontSize: 12 * fontScale, color: t.inkMuted, marginLeft: 3 }}>{meridiem}</Text>
         </View>
         <View style={{ flexDirection: "row", alignItems: "center", gap: space(3), flex: 1, paddingLeft: space(3), paddingVertical: space(2) }}>
-          {who ? <Avatar name={who} size={28} seed={memberId} /> : null}
+          {who && memberId ? (
+            <MemberAvatar memberId={memberId} size={38} />
+          ) : isMember ? null : (
+            <ArtDisc name={formArt(dose.form)} tint={state === "TAKEN" ? t.greenTint : t.paperSunk} size={38} />
+          )}
           <View style={{ flex: 1 }}>
             <T v="entry" numberOfLines={2} color={state === "SKIPPED" ? t.inkMuted : undefined} style={state === "SKIPPED" ? { textDecorationLine: "line-through" } : null}>
               {name}
             </T>
             <T v="small" muted numberOfLines={1}>
-              {[who, state === "PENDING" ? "due now" : null, dose.quantity && dose.quantity > 1 ? `${dose.quantity} tablets` : null]
-                .filter(Boolean)
-                .join(", ") || (dose.takenAt ? `Taken at ${clock(dose.takenAt).time} ${clock(dose.takenAt).meridiem}` : " ")}
+              {who ? <Text style={{ color: hue.ink, fontFamily: font.semibold }}>{who}</Text> : null}
+              {who && detail ? ", " : null}
+              {detail ? (who ? detail : detail.charAt(0).toUpperCase() + detail.slice(1)) : who ? null : " "}
             </T>
           </View>
         </View>
@@ -58,7 +67,7 @@ export function DoseRow({ dose, who, memberId }: { dose: DoseDto; who?: string; 
             <TakeButton loading={busy} onPress={() => act.mutate({ id: dose.id, action: "take" })} />
           ) : state === "MISSED" ? (
             <PenRing>
-              <StatusWord state="MISSED" />
+              <StatusWord state="MISSED" bare />
             </PenRing>
           ) : (
             <StatusWord state={state} />
@@ -68,8 +77,13 @@ export function DoseRow({ dose, who, memberId }: { dose: DoseDto; who?: string; 
 
       <Sheet visible={open} onClose={() => setOpen(false)} title={who ? `${who}'s dose` : "Dose"}>
         <View style={{ marginTop: space(4) }}>
-          <T v="caption" muted>{`${time} ${meridiem}`}</T>
-          <T v="title" color={t.blue} style={{ marginTop: space(1) }}>{name}</T>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: space(3) }}>
+            <Art name={formArt(dose.form)} size={52} />
+            <View style={{ flex: 1 }}>
+              <T v="caption" muted>{`${time} ${meridiem}`}</T>
+              <T v="title" color={t.blue} style={{ marginTop: space(1) }}>{name}</T>
+            </View>
+          </View>
           <View style={{ marginTop: space(3) }}>
             <StatusWord state={state} />
           </View>
@@ -111,7 +125,7 @@ export function DoseRow({ dose, who, memberId }: { dose: DoseDto; who?: string; 
   );
 }
 
-/** "Needs attention" row: printed glyph, bold lead, detail, chevron. */
+/** "Needs attention" row: the person's portrait with an urgent or attention badge, lead, detail, chevron. */
 export function AlertRow({ alert, onPress }: { alert: AlertDto; onPress: () => void }) {
   const { t } = useTheme();
   return (
@@ -121,7 +135,7 @@ export function AlertRow({ alert, onPress }: { alert: AlertDto; onPress: () => v
       accessibilityLabel={`${alert.severity === "red" ? "Urgent" : "Attention"}: ${alert.title}, ${alert.detail}`}
       style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: space(3), minHeight: 56, paddingVertical: space(2.5), borderBottomWidth: 1, borderColor: t.rule, opacity: pressed ? 0.6 : 1 })}
     >
-      <Icon name={alert.severity === "red" ? "urgent" : "attention"} size={22} color={alert.severity === "red" ? t.red : t.saffron} />
+      <MemberAvatar memberId={alert.memberId} size={44} badge={alert.severity === "red" ? "urgent" : "attention"} />
       <View style={{ flex: 1 }}>
         <T v="strong">{alert.title}</T>
         <T v="small" muted>{alert.detail}</T>
@@ -136,13 +150,13 @@ export function SeverityLine({ status, taken, total }: { status: Severity; taken
   const map: Record<Severity, { icon: IconName; color: string; label: string }> = {
     red: { icon: "urgent", color: t.red, label: "Needs attention" },
     amber: { icon: "attention", color: t.saffron, label: "Check in" },
-    green: { icon: "check", color: t.blue, label: "On track" },
+    green: { icon: "check", color: t.green, label: "On track" },
   };
   const m = map[status];
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginTop: 4 }}>
       <Icon name={m.icon} size={15} color={m.color} strokeWidth={2.4} />
-      <T v="small" color={status === "red" ? t.red : t.ink} style={{ fontWeight: "600" }}>{m.label}</T>
+      <T v="small" color={status === "red" ? t.red : status === "green" ? t.green : t.ink} style={{ fontWeight: "600" }}>{m.label}</T>
       {total ? <T v="small" muted>{`  ${taken}/${total} doses today`}</T> : null}
     </View>
   );
@@ -162,7 +176,7 @@ export function flagCounts(r: LabReportDto) {
 }
 
 /** A report as a calendar entry: the date block on the left, findings on the right. */
-export function ReportRow({ report, who }: { report: LabReportDto; who?: string }) {
+export function ReportRow({ report, who, memberId }: { report: LabReportDto; who?: string; memberId?: string }) {
   const { t, font } = useTheme();
   const date = (report.reportDate ?? report.createdAt).slice(0, 10);
   const { d, m, y } = dayParts(date);
@@ -190,6 +204,7 @@ export function ReportRow({ report, who }: { report: LabReportDto; who?: string 
         <Text style={{ fontFamily: font.cBold, fontSize: 30, lineHeight: 32, color: t.ink, fontVariant: ["tabular-nums"] }}>{d}</Text>
         <Text style={{ fontFamily: font.cSemibold, fontSize: 11, letterSpacing: 1.3, color: t.red, textTransform: "uppercase" }}>{`${MONTHS_SHORT[m]} ${String(y).slice(2)}`}</Text>
       </View>
+      {memberId ? <View style={{ paddingLeft: space(3) }}><MemberAvatar memberId={memberId} size={36} /></View> : null}
       <View style={{ flex: 1, paddingHorizontal: space(3), paddingVertical: space(3) }}>
         <T v="strong">{who ? `${who}'s lab report` : "Lab report"}</T>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginTop: 3 }}>
@@ -202,9 +217,9 @@ export function ReportRow({ report, who }: { report: LabReportDto; who?: string 
           ) : outside ? (
             <Icon name="attention" size={15} color={t.saffron} />
           ) : (
-            <Icon name="check" size={15} color={t.blue} strokeWidth={2.4} />
+            <Icon name="check" size={15} color={t.green} strokeWidth={2.4} />
           )}
-          <T v="small" color={critical || report.status === "FAILED" ? t.red : t.inkMuted}>{line}</T>
+          <T v="small" color={critical || report.status === "FAILED" ? t.red : !busy && !outside ? t.green : t.inkMuted}>{line}</T>
         </View>
       </View>
       <Icon name="chevronRight" size={18} color={t.inkMuted} />

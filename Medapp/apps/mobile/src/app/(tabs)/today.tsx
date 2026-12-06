@@ -1,15 +1,16 @@
 import { useMemo, useState } from "react";
-import { View, RefreshControl } from "react-native";
+import { View, Text, RefreshControl } from "react-native";
 import { router } from "expo-router";
-import type { AlertDto, OverviewDoseDto } from "@familyhealth/shared";
+import type { AlertDto, OverviewDoseDto, OverviewDto } from "@familyhealth/shared";
 import { useOverview } from "../../api/hooks";
 import { useTheme } from "../../theme/useTheme";
 import { space } from "../../theme/tokens";
 import { todayDay, slotOf, relativeDay, type Slot } from "../../lib/dates";
-import { DateHeader, DateStrip } from "../../components/calendar";
+import { DateHeader, DateStrip, SlotHead, type TallyMark } from "../../components/calendar";
 import { DoseRow, AlertRow, doseState } from "../../components/rows";
-import { Icon } from "../../components/Icon";
-import { Screen, SectionHead, T, Button, EmptyState, SkeletonRows, ErrorRetry, Row } from "../../ui";
+import { Art } from "../../components/Art";
+import { useHue } from "../../components/MemberAvatar";
+import { Screen, SectionHead, T, Button, EmptyState, SkeletonRows, ErrorRetry, Row, Notice, ArtDisc } from "../../ui";
 
 const SLOTS: Slot[] = ["Morning", "Afternoon", "Evening", "Night"];
 
@@ -19,7 +20,7 @@ function slotMeta(doses: OverviewDoseDto[]): string {
   const due = states.filter((s) => s === "PENDING").length;
   if (due) return `${due} due now`;
   const upcoming = states.filter((s) => s === "UPCOMING").length;
-  if (upcoming === doses.length) return `${upcoming} upcoming`;
+  if (upcoming === doses.length) return `${upcoming} later today`;
   const taken = states.filter((s) => s === "TAKEN").length;
   return `${taken} of ${doses.length} taken`;
 }
@@ -59,12 +60,15 @@ export default function Today() {
   const missedOnDay = doses.some((d) => d.status === "MISSED");
   const multipleMembers = (data?.members.length ?? 0) > 1;
   const lowStock = (data?.stock ?? []).filter((s) => s.daysLeft !== null).sort((a, b) => (a.daysLeft ?? 0) - (b.daysLeft ?? 0));
+  const marks: TallyMark[] = [...doses]
+    .sort((a, b) => a.dueAt.localeCompare(b.dueAt))
+    .map((d) => (d.status === "TAKEN" ? "taken" : d.status === "MISSED" ? "missed" : d.status === "SKIPPED" ? "skipped" : "open"));
 
   return (
     <Screen
       refreshControl={<RefreshControl refreshing={overview.isRefetching} onRefresh={() => overview.refetch()} tintColor={t.ink} />}
     >
-      <DateHeader day={day} tally={doses.length && day <= todayDay() ? { done: taken, total: doses.length, label: isToday ? "doses taken" : "taken" } : undefined} />
+      <DateHeader day={day} tally={doses.length && day <= todayDay() ? { done: taken, total: doses.length, label: isToday ? "doses taken" : "taken", marks } : undefined} />
       <DateStrip value={day} onChange={setDay} marks={missedOnDay ? { [day]: "red" } : undefined} />
 
       {overview.isPending ? (
@@ -85,22 +89,20 @@ export default function Today() {
               ))}
             </View>
           ) : isToday ? (
-            <View style={{ flexDirection: "row", alignItems: "center", gap: space(3), paddingVertical: space(4), borderBottomWidth: 1, borderColor: t.rule, marginTop: space(4) }}>
-              <Icon name="check" color={t.blue} strokeWidth={2.4} />
-              <T v="strong" style={{ flex: 1 }}>Everyone is on track. Nothing needs attention.</T>
-            </View>
+            <Notice tone="success" art="party_popper" title="Everyone is on track" text="Nothing needs attention today." />
           ) : null}
 
           {doses.length === 0 ? (
             <EmptyState
               title={`No medicines ${isToday ? "today" : `on ${relativeDay(day)}`}`}
               text="Add a medicine to someone's profile and their doses appear here, morning to night."
+              art="pill"
               action={<Button label="Open Family" variant="secondary" icon="family" onPress={() => router.push("/family")} />}
             />
           ) : (
             SLOTS.filter((s) => bySlot.has(s)).map((s) => (
               <View key={s}>
-                <SectionHead title={s} meta={slotMeta(bySlot.get(s)!)} />
+                <SlotHead slot={s} meta={slotMeta(bySlot.get(s)!)} />
                 {bySlot.get(s)!.map((d) => (
                   <DoseRow key={d.id} dose={d} who={multipleMembers ? d.memberName : undefined} memberId={d.memberId} />
                 ))}
@@ -110,21 +112,10 @@ export default function Today() {
 
           {isToday && lowStock.length > 0 ? (
             <View>
-              <SectionHead title="Supplies" meta="days left" />
-              {lowStock.map((s) => {
-                const low = (s.daysLeft ?? 99) <= 5;
-                return (
-                  <Row
-                    key={s.medicationId}
-                    onPress={() => router.push({ pathname: "/medication", params: { memberId: s.memberId, medicationId: s.medicationId } })}
-                    leading={low ? <Icon name="attention" size={20} color={t.saffron} /> : <Icon name="pill" size={20} color={t.inkMuted} />}
-                    title={<T v="entry">{`${s.name}${s.strength ? ` ${s.strength}` : ""}`}</T>}
-                    subtitle={`${s.memberName}, ${s.pillsRemaining} left`}
-                    trailing={<T v="num" style={{ fontSize: 22 }} color={low ? t.red : t.ink}>{String(s.daysLeft)}</T>}
-                    accessibilityLabel={`${s.name} for ${s.memberName}: ${s.pillsRemaining} left, about ${s.daysLeft} days`}
-                  />
-                );
-              })}
+              <SectionHead title="Supplies" meta="left at home" />
+              {lowStock.map((s) => (
+                <SupplyRow key={s.medicationId} s={s} />
+              ))}
             </View>
           ) : null}
         </>
@@ -133,9 +124,36 @@ export default function Today() {
   );
 }
 
+function SupplyRow({ s }: { s: OverviewDto["stock"][number] }) {
+  const { t, font } = useTheme();
+  const hue = useHue(s.memberId);
+  const low = (s.daysLeft ?? 99) <= 5;
+  return (
+    <Row
+      onPress={() => router.push({ pathname: "/medication", params: { memberId: s.memberId, medicationId: s.medicationId } })}
+      leading={<ArtDisc name="pill" tint={low ? t.saffronTint : t.paperSunk} />}
+      title={<T v="entry">{`${s.name}${s.strength ? ` ${s.strength}` : ""}`}</T>}
+      subtitle={
+        <T v="small" muted style={{ marginTop: 2 }}>
+          <Text style={{ color: hue.ink, fontFamily: font.semibold }}>{s.memberName}</Text>
+          {`, ${s.pillsRemaining} left`}
+        </T>
+      }
+      trailing={
+        <View style={{ alignItems: "flex-end" }}>
+          <T v="num" style={{ fontSize: 22 }} color={low ? t.red : t.ink}>{String(s.daysLeft)}</T>
+          <T v="caption" color={low ? t.red : t.inkMuted}>{s.daysLeft === 1 ? "day" : "days"}</T>
+        </View>
+      }
+      accessibilityLabel={`${s.name} for ${s.memberName}: ${s.pillsRemaining} left, about ${s.daysLeft} days`}
+    />
+  );
+}
+
 function FirstRun() {
   return (
     <View style={{ marginTop: space(6) }}>
+      <Art name="house" size={72} style={{ marginBottom: space(3) }} />
       <T v="title">Start your family calendar</T>
       <T muted style={{ marginTop: space(2) }}>
         Add a parent or child, then their medicines. Each day fills in here: what is due, what was taken, and what needs a nudge.

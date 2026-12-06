@@ -255,7 +255,7 @@ type DoseRow = {
   dueAt: Date;
   takenAt: Date | null;
   status: "PENDING" | "TAKEN" | "MISSED" | "SKIPPED";
-  schedule: { medicationId: string; medication: { name: string; strength: string | null } };
+  schedule: { medicationId: string; medication: { name: string; strength: string | null; form: string | null } };
 };
 
 function toDoseDto(d: DoseRow): DoseDto {
@@ -264,6 +264,7 @@ function toDoseDto(d: DoseRow): DoseDto {
     medicationId: d.schedule.medicationId,
     medicationName: d.schedule.medication.name,
     strength: d.schedule.medication.strength,
+    form: d.schedule.medication.form,
     dueAt: d.dueAt.toISOString(),
     status: d.status,
     takenAt: d.takenAt?.toISOString() ?? null,

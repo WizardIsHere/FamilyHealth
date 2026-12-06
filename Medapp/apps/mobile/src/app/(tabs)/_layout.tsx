@@ -22,7 +22,7 @@ function CalendarTabBar({ state, navigation }: BottomTabBarProps) {
   return (
     <View
       accessibilityRole="tablist"
-      style={{ flexDirection: "row", borderTopWidth: 1, borderColor: t.ink, backgroundColor: t.paper, paddingBottom: Math.max(insets.bottom, 8), paddingTop: 8 }}
+      style={{ flexDirection: "row", borderTopWidth: 1, borderColor: t.rule, backgroundColor: t.paper, paddingBottom: Math.max(insets.bottom, 8), paddingTop: 8 }}
     >
       {state.routes.map((route, index) => {
         const tab = TABS[route.name];
@@ -40,9 +40,10 @@ function CalendarTabBar({ state, navigation }: BottomTabBarProps) {
             }}
             style={{ flex: 1, alignItems: "center", gap: 3, minHeight: 48, justifyContent: "center" }}
           >
-            {focused ? <View style={{ position: "absolute", top: -9, width: 28, height: 3, backgroundColor: t.red }} /> : null}
-            <Icon name={tab.icon} color={focused ? t.ink : t.inkMuted} strokeWidth={focused ? 2 : 1.6} />
-            <Text style={{ fontFamily: focused ? font.bold : font.medium, fontSize: 11.5, color: focused ? t.ink : t.inkMuted }}>{tab.label}</Text>
+            <View style={{ width: 60, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center", backgroundColor: focused ? t.blueTint : "transparent" }}>
+              <Icon name={tab.icon} color={focused ? t.blue : t.inkMuted} strokeWidth={focused ? 2.1 : 1.6} />
+            </View>
+            <Text style={{ fontFamily: focused ? font.bold : font.medium, fontSize: 11.5, color: focused ? t.blue : t.inkMuted }}>{tab.label}</Text>
           </Pressable>
         );
       })}

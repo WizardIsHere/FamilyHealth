@@ -1,7 +1,7 @@
 import express from "express";
 import { authRouter } from "./auth.js";
 import { accountRouter } from "./account.js";
-import { familiesRouter, invitesRouter } from "./families.js";
+import { familiesRouter, invitesRouter, membersRouter } from "./families.js";
 import { medicationsRouter } from "./medications.js";
 import { pushTokensRouter, runDoseCheck, runVaccineCheck } from "./notifications.js";
 import { reportsRouter, resumePendingReports } from "./reports.js";
@@ -38,6 +38,7 @@ app.use("/auth", authRouter);
 app.use("/me", accountRouter);
 app.use("/families", familiesRouter);
 app.use("/invites", invitesRouter);
+app.use("/members", membersRouter);
 app.use(medicationsRouter);
 app.use("/push-tokens", pushTokensRouter);
 app.use(reportsRouter);

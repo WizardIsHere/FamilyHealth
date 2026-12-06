@@ -61,6 +61,7 @@ export async function dosesForDay(
     medicationId: l.schedule.medicationId,
     medicationName: l.schedule.medication.name,
     strength: l.schedule.medication.strength,
+    form: l.schedule.medication.form,
     dueAt: l.dueAt.toISOString(),
     status: l.status,
     takenAt: l.takenAt?.toISOString() ?? null,
@@ -85,6 +86,7 @@ export async function dosesForDay(
           medicationId: s.medicationId,
           medicationName: s.medication.name,
           strength: s.medication.strength,
+          form: s.medication.form,
           dueAt: dueAt.toISOString(),
           status: "PENDING",
           takenAt: null,
@@ -116,7 +118,7 @@ overviewRouter.get(
 overviewRouter.get("/overview", async (req, res) => {
   const memberships = await prisma.membership.findMany({
     where: { userId: req.userId },
-    include: { family: { include: { members: true } } },
+    include: { family: { include: { members: { orderBy: { id: "asc" } } } } },
   });
 
   const visible = memberships.flatMap((m) =>
@@ -258,6 +260,7 @@ overviewRouter.get("/overview", async (req, res) => {
       relation: profile.relation,
       isManaged: profile.isManaged,
       timezone: profile.timezone,
+      avatarStyle: profile.avatarStyle,
       status,
       dosesToday: {
         total: todayDoses.length,

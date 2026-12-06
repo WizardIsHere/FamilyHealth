@@ -1,17 +1,46 @@
 import { useMemo, useState } from "react";
-import { View, RefreshControl, Pressable, ScrollView } from "react-native";
+import { View, Text, RefreshControl, Pressable, ScrollView } from "react-native";
 import { router } from "expo-router";
 import { useQueries } from "@tanstack/react-query";
 import type { LabReportDto, MemberProfileDto } from "@familyhealth/shared";
 import { api } from "../../api/client";
 import { useFamilies, keys } from "../../api/hooks";
 import { useTheme } from "../../theme/useTheme";
-import { space } from "../../theme/tokens";
+import { space, minTouch, radius } from "../../theme/tokens";
 import { Icon } from "../../components/Icon";
 import { ReportRow } from "../../components/rows";
-import { Screen, PageTitle, T, Chip, Button, EmptyState, SkeletonRows, ErrorRetry, Sheet, Avatar, Row } from "../../ui";
+import { MemberAvatar } from "../../components/MemberAvatar";
+import { Screen, PageTitle, T, Chip, Button, EmptyState, SkeletonRows, ErrorRetry, Sheet, Row } from "../../ui";
 
 type Item = LabReportDto & { member: MemberProfileDto };
+
+/** Filter chip for one person: their portrait and name. */
+function PersonChip({ member, selected, onPress }: { member: MemberProfileDto; selected: boolean; onPress: () => void }) {
+  const { t, font } = useTheme();
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityState={{ selected }}
+      accessibilityLabel={member.name}
+      style={({ pressed }) => ({
+        minHeight: minTouch,
+        paddingLeft: 4,
+        paddingRight: space(4),
+        borderRadius: radius.pill,
+        borderWidth: 1.5,
+        borderColor: selected ? t.blue : t.rule,
+        backgroundColor: selected ? t.blueTint : pressed ? t.paperSunk : t.paper,
+        flexDirection: "row",
+        alignItems: "center",
+        gap: space(2),
+      })}
+    >
+      <MemberAvatar member={member} size={34} />
+      <Text style={{ color: selected ? t.blue : t.ink, fontFamily: font.semibold, fontSize: 15 }}>{member.name}</Text>
+    </Pressable>
+  );
+}
 
 export default function Reports() {
   const { t } = useTheme();
@@ -64,7 +93,7 @@ export default function Reports() {
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -20, marginBottom: space(3) }} contentContainerStyle={{ gap: space(2), paddingHorizontal: 20 }}>
           <Chip label="Everyone" selected={who === "all"} onPress={() => setWho("all")} />
           {members.map((m) => (
-            <Chip key={m.id} label={m.name} selected={who === m.id} onPress={() => setWho(m.id)} />
+            <PersonChip key={m.id} member={m} selected={who === m.id} onPress={() => setWho(m.id)} />
           ))}
         </ScrollView>
       ) : null}
@@ -74,17 +103,18 @@ export default function Reports() {
       ) : failed && items.length === 0 ? (
         <ErrorRetry onRetry={() => { families.refetch(); queries.forEach((q) => q.refetch()); }} />
       ) : members.length === 0 ? (
-        <EmptyState title="Add someone first" text="Reports belong to a family member. Add a parent or child on the Family tab." action={<Button label="Open Family" variant="secondary" onPress={() => router.push("/family")} />} />
+        <EmptyState art="house" title="Add someone first" text="Reports belong to a family member. Add a parent or child on the Family tab." action={<Button label="Open Family" variant="secondary" onPress={() => router.push("/family")} />} />
       ) : items.length === 0 ? (
         <EmptyState
+          art="test_tube"
           title="No reports yet"
           text="Photograph a lab report and FamilyHealth reads the values, marks anything outside the normal range and explains it in plain words."
           action={<Button label="Upload a report" icon="camera" onPress={upload} />}
         />
       ) : (
-        <View style={{ borderTopWidth: 1, borderColor: t.ink }}>
+        <View style={{ borderTopWidth: 1, borderColor: t.rule }}>
           {items.map((r) => (
-            <ReportRow key={r.id} report={r} who={members.length > 1 ? r.member.name : undefined} />
+            <ReportRow key={r.id} report={r} who={members.length > 1 ? r.member.name : undefined} memberId={members.length > 1 ? r.member.id : undefined} />
           ))}
         </View>
       )}
@@ -93,7 +123,7 @@ export default function Reports() {
         {members.map((m) => (
           <Row
             key={m.id}
-            leading={<Avatar name={m.name} size={36} seed={m.id} />}
+            leading={<MemberAvatar member={m} size={44} />}
             title={m.name}
             subtitle={m.relation}
             onPress={() => {

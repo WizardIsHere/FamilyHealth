@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { View, Text, Pressable } from "react-native";
 import { useTheme } from "../theme/useTheme";
-import { space, minTouch, radius } from "../theme/tokens";
+import { space, minTouch, radius, slotHues } from "../theme/tokens";
 import { Icon } from "./Icon";
+import { Art, type ArtName } from "./Art";
 import { T, Sheet, Chip, ChipRow, Segmented } from "../ui";
 import {
   WEEKDAYS,
@@ -17,39 +18,102 @@ import {
   relativeDay,
   todayDay,
   hhmm,
+  type Slot,
 } from "../lib/dates";
 
-/** The calendar page head: huge date numeral, day and month, an optional tally. */
-export function DateHeader({ day, tally }: { day: string; tally?: { done: number; total: number; label: string } }) {
+export type TallyMark = "taken" | "missed" | "skipped" | "open";
+
+/**
+ * The calendar page head: a tear-off calendar leaf (red month band, big numeral), the
+ * day in words, and an optional tally drawn as one segment per dose.
+ */
+export function DateHeader({ day, tally }: { day: string; tally?: { done: number; total: number; label: string; marks?: TallyMark[] } }) {
   const { t, font } = useTheme();
   const { y, m, d, dow } = dayParts(day);
   const rel = relativeDay(day);
+  const markColor: Record<TallyMark, string> = { taken: t.green, missed: t.red, skipped: t.placeholder, open: t.rule };
   return (
     <View
       accessibilityRole="header"
-      accessibilityLabel={`${rel}, ${WEEKDAYS[dow]} ${d} ${MONTHS[m]} ${y}`}
-      style={{ flexDirection: "row", alignItems: "flex-end", gap: space(3.5), paddingTop: space(2), paddingBottom: space(3), borderBottomWidth: 2, borderColor: t.ink }}
+      accessibilityLabel={`${rel}, ${WEEKDAYS[dow]} ${d} ${MONTHS[m]} ${y}${tally?.total ? `, ${tally.done} of ${tally.total} ${tally.label}` : ""}`}
+      style={{ flexDirection: "row", alignItems: "center", gap: space(4), paddingTop: space(3), paddingBottom: space(4) }}
     >
-      <Text
-        accessibilityElementsHidden
-        style={{ fontFamily: font.cBlack, fontSize: 112, lineHeight: 96, letterSpacing: -3, color: dow === 0 ? t.red : t.ink, includeFontPadding: false, marginBottom: -6 }}
-      >
+      <TearOffLeaf day={day} />
+      <View style={{ flex: 1 }}>
+        <T v="title" numberOfLines={1} style={{ fontSize: 30, lineHeight: 34 }}>{titleFor(day)}</T>
+        <T v="small" muted style={{ marginTop: 2 }}>{`${WEEKDAYS[dow]}, ${d} ${MONTHS[m]} ${y}`}</T>
+        {tally && tally.total > 0 ? (
+          <View style={{ marginTop: space(3) }}>
+            <Text style={{ fontFamily: font.semibold, fontSize: 14, color: t.ink, fontVariant: ["tabular-nums"] }}>
+              <Text style={{ fontFamily: font.cBold, fontSize: 20, color: t.green }}>{tally.done}</Text>
+              {` of ${tally.total} ${tally.label}`}
+            </Text>
+            {tally.marks && tally.marks.length <= 24 ? (
+              <View style={{ flexDirection: "row", gap: 3, marginTop: space(1.5) }}>
+                {tally.marks.map((k, i) => (
+                  <View key={i} style={{ flex: 1, height: 8, borderRadius: 4, backgroundColor: markColor[k] }} />
+                ))}
+              </View>
+            ) : null}
+          </View>
+        ) : null}
+      </View>
+    </View>
+  );
+}
+
+/** One leaf of a tear-off calendar: binding holes on a red month band over the date. */
+export function TearOffLeaf({ day, width = 92 }: { day: string; width?: number }) {
+  const { t, font, dark } = useTheme();
+  const { m, d, dow } = dayParts(day);
+  const hole = { position: "absolute" as const, top: 5, width: 7, height: 7, borderRadius: 4, backgroundColor: dark ? t.paper : "rgba(255,255,255,0.85)" };
+  return (
+    <View
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      style={{
+        width,
+        borderRadius: radius.card,
+        backgroundColor: dark ? t.paperSunk : t.paper,
+        borderWidth: 1,
+        borderColor: t.rule,
+        shadowColor: t.shadow,
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: dark ? 0.4 : 0.1,
+        shadowRadius: 10,
+        elevation: 3,
+      }}
+    >
+      <View style={{ height: width * 0.3, backgroundColor: t.red, borderTopLeftRadius: radius.card - 1, borderTopRightRadius: radius.card - 1, alignItems: "center", justifyContent: "flex-end", paddingBottom: 3 }}>
+        <View style={[hole, { left: width * 0.24 }]} />
+        <View style={[hole, { right: width * 0.24 }]} />
+        <Text style={{ color: "#FFFFFF", fontFamily: font.cBold, fontSize: width * 0.15, letterSpacing: 2, textTransform: "uppercase" }}>{MONTHS_SHORT[m]}</Text>
+      </View>
+      <Text style={{ fontFamily: font.cBlack, fontSize: width * 0.66, lineHeight: width * 0.7, color: dow === 0 ? t.red : t.ink, textAlign: "center", marginTop: 4, includeFontPadding: false, fontVariant: ["tabular-nums"] }}>
         {d}
       </Text>
-      <View style={{ flex: 1, paddingBottom: 2 }}>
-        <T v="title" numberOfLines={1}>{titleFor(day)}</T>
-        <Text style={{ fontFamily: font.cSemibold, fontSize: 15, letterSpacing: 2.4, textTransform: "uppercase", color: dow === 0 ? t.red : t.ink, marginTop: 6 }}>{WEEKDAYS[dow]}</Text>
-        <Text style={{ fontFamily: font.cSemibold, fontSize: 15, letterSpacing: 2.4, textTransform: "uppercase", color: t.red }}>{`${MONTHS[m]} ${y}`}</Text>
-      </View>
-      {tally && tally.total > 0 ? (
-        <View style={{ alignItems: "flex-end", borderLeftWidth: 1, borderColor: t.rule, paddingLeft: space(3.5), paddingBottom: 2 }}>
-          <Text style={{ fontFamily: font.cBold, fontSize: 30, color: t.ink, fontVariant: ["tabular-nums"] }}>
-            {tally.done}
-            <Text style={{ fontFamily: font.cMedium, color: t.inkMuted }}>/{tally.total}</Text>
-          </Text>
-          <T v="caption" muted>{tally.label}</T>
-        </View>
-      ) : null}
+      <Text style={{ fontFamily: font.cSemibold, fontSize: width * 0.13, letterSpacing: 1.6, textTransform: "uppercase", color: dow === 0 ? t.red : t.inkMuted, textAlign: "center", marginBottom: 8 }}>
+        {WEEKDAYS_SHORT[dow]}
+      </Text>
+    </View>
+  );
+}
+
+const SLOT_ART: Record<Slot, ArtName> = { Morning: "sunrise", Afternoon: "sun", Evening: "sunset", Night: "crescent_moon" };
+
+/** Section head for a part of the day: its own light as a tint, its 3D sun or moon, and a tally. */
+export function SlotHead({ slot, meta }: { slot: Slot; meta?: string }) {
+  const { font, dark, fontScale } = useTheme();
+  const hue = slotHues[slot][dark ? "dark" : "light"];
+  return (
+    <View
+      accessibilityRole="header"
+      style={{ flexDirection: "row", alignItems: "center", gap: space(2.5), marginTop: space(6), marginBottom: space(1), paddingHorizontal: space(3), minHeight: 48 * Math.min(fontScale, 1.2), borderRadius: radius.card, backgroundColor: hue.tint }}
+    >
+      <Art name={SLOT_ART[slot]} size={30} />
+      <Text style={{ fontFamily: font.cBold, fontSize: 15 * fontScale, letterSpacing: 2, textTransform: "uppercase", color: hue.ink }}>{slot}</Text>
+      <View style={{ flex: 1 }} />
+      {meta ? <Text style={{ fontFamily: font.medium, fontSize: 13 * fontScale, color: hue.ink, fontVariant: ["tabular-nums"] }}>{meta}</Text> : null}
     </View>
   );
 }

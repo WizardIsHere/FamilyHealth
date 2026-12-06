@@ -1,3 +1,4 @@
+/// <reference types="node" />
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { addDays, addMonths, ageLabel, diffDays, hhmmLabel, monthGrid, relativeDay, shortDate } from "../src/lib/dates.ts";

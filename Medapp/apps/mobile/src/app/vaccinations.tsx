@@ -117,8 +117,8 @@ function VaxRow({ v, canEdit, onMark, busy }: { v: VaccinationDto; canEdit: bool
       </View>
       {v.status === "GIVEN" ? (
         <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
-          <Icon name="check" size={16} color={t.blue} strokeWidth={2.4} />
-          <Text style={{ fontFamily: font.cBold, fontSize: 13, letterSpacing: 1.2, color: t.inkMuted }}>GIVEN</Text>
+          <Icon name="check" size={16} color={t.green} strokeWidth={2.4} />
+          <Text style={{ fontFamily: font.cBold, fontSize: 13, letterSpacing: 1.2, color: t.green }}>GIVEN</Text>
         </View>
       ) : canEdit ? (
         <Pressable

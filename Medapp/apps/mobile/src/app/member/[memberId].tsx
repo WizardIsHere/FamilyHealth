@@ -1,18 +1,19 @@
 import { useState } from "react";
-import { View, RefreshControl } from "react-native";
+import { View, Pressable, RefreshControl } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { useMember, useMemberDoses, useMedications, useReports, useTrends, useVaccinations, useOverview } from "../../api/hooks";
 import { useSession } from "../../stores/session";
 import { useTheme } from "../../theme/useTheme";
-import { space } from "../../theme/tokens";
+import { space, tiles } from "../../theme/tokens";
 import { todayDay, ageLabel, relativeDay } from "../../lib/dates";
-import { Avatar3D } from "../../components/Avatar3D";
 import { Icon } from "../../components/Icon";
+import { MemberAvatar, useHue } from "../../components/MemberAvatar";
+import { formArt } from "../../components/Art";
 import { DateStrip } from "../../components/calendar";
 import { DoseRow, SeverityLine, ReportRow, scheduleLine } from "../../components/rows";
 import { TrendChart } from "../../components/TrendChart";
 import { InviteSheet } from "../../components/InviteSheet";
-import { Screen, TopBar, SectionHead, T, Row, EmptyState, SkeletonRows, ErrorRetry, Button } from "../../ui";
+import { Screen, TopBar, SectionHead, T, Row, EmptyState, SkeletonRows, ErrorRetry, Button, IconTile, ArtDisc } from "../../ui";
 
 const SEX = { MALE: "Male", FEMALE: "Female", OTHER: "" } as const;
 
@@ -29,6 +30,7 @@ export default function MemberScreen() {
   const vax = useVaccinations(memberId);
   const summary = useOverview(todayDay()).data?.members.find((m) => m.id === memberId);
   const [invite, setInvite] = useState(false);
+  const hue = useHue(memberId);
 
   if (isPending) return <Screen><TopBar /><SkeletonRows rows={6} /></Screen>;
   if (isError || !member || !family)
@@ -44,6 +46,8 @@ export default function MemberScreen() {
   const vaxDue = (vax.data ?? []).filter((v) => v.status === "UPCOMING");
   const vaxOverdue = vaxDue.filter((v) => v.overdue).length;
   const first = member.name.split(" ")[0];
+  const isAdmin = family.role === "ADMIN";
+  const edit = () => router.push({ pathname: "/add-member", params: { memberId: member.id } });
 
   return (
     <Screen
@@ -56,14 +60,33 @@ export default function MemberScreen() {
       }
     >
       <TopBar />
-      <View style={{ flexDirection: "row", alignItems: "center", gap: space(4), paddingBottom: space(4), borderBottomWidth: 2, borderColor: t.ink }}>
-        <Avatar3D member={member} size={104} />
+      <View style={{ flexDirection: "row", alignItems: "center", gap: space(4), padding: space(4), borderRadius: 24, backgroundColor: hue.tint }}>
+        <Pressable
+          onPress={isAdmin ? edit : undefined}
+          disabled={!isAdmin}
+          accessibilityRole={isAdmin ? "button" : undefined}
+          accessibilityLabel={isAdmin ? `Change ${first}'s picture and details` : undefined}
+          style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.97 : 1 }] })}
+        >
+          <View style={{ padding: 4, borderRadius: 60, backgroundColor: t.paper }}>
+            <MemberAvatar member={member} size={100} />
+          </View>
+          {isAdmin ? (
+            <View style={{ position: "absolute", right: 0, bottom: 2, width: 32, height: 32, borderRadius: 16, backgroundColor: t.blue, borderWidth: 3, borderColor: hue.tint, alignItems: "center", justifyContent: "center" }}>
+              <Icon name="edit" size={15} color={t.onBlue} strokeWidth={2.2} />
+            </View>
+          ) : null}
+        </Pressable>
         <View style={{ flex: 1 }}>
-          <T v="display" style={{ fontSize: 40, lineHeight: 42 }} numberOfLines={2}>{member.name}</T>
-          <T v="caption" muted style={{ marginTop: space(1) }}>
+          <T v="display" style={{ fontSize: 38, lineHeight: 40 }} numberOfLines={2}>{member.name}</T>
+          <T v="caption" color={hue.ink} style={{ marginTop: space(1) }}>
             {[member.relation, ageLabel(member.dob.slice(0, 10)), SEX[member.sex]].filter(Boolean).join("  /  ")}
           </T>
-          {summary ? <SeverityLine status={summary.status} /> : null}
+          {summary ? (
+            <View style={{ alignSelf: "flex-start", marginTop: space(2), paddingHorizontal: space(2.5), paddingBottom: 4, borderRadius: 999, backgroundColor: t.paper }}>
+              <SeverityLine status={summary.status} />
+            </View>
+          ) : null}
         </View>
       </View>
 
@@ -99,7 +122,7 @@ export default function MemberScreen() {
             <Row
               key={m.id}
               onPress={canEdit ? () => router.push({ pathname: "/medication", params: { memberId, medicationId: m.id } }) : undefined}
-              leading={<Icon name="pill" size={22} color={t.blue} />}
+              leading={<ArtDisc name={formArt(m.form)} tint={low ? t.saffronTint : hue.tint} size={44} />}
               title={<T v="entry">{`${m.name}${m.strength ? ` ${m.strength}` : ""}`}</T>}
               subtitle={[scheduleLine(m), m.instructions, left != null ? `${left} left at home` : null].filter(Boolean).join(". ")}
               trailing={
@@ -117,7 +140,7 @@ export default function MemberScreen() {
       {canEdit ? (
         <Row
           onPress={() => router.push({ pathname: "/medication", params: { memberId } })}
-          leading={<Icon name="plus" color={t.blue} />}
+          leading={<IconTile icon="plus" color={tiles.blue} />}
           title={<T v="strong" color={t.blue}>Add a medicine</T>}
           chevron={false}
         />
@@ -135,7 +158,7 @@ export default function MemberScreen() {
       {canEdit ? (
         <Row
           onPress={() => router.push({ pathname: "/upload-report", params: { memberId } })}
-          leading={<Icon name="camera" color={t.blue} />}
+          leading={<IconTile icon="camera" color={tiles.violet} />}
           title={<T v="strong" color={t.blue}>Upload a report</T>}
           chevron={false}
         />
@@ -155,7 +178,7 @@ export default function MemberScreen() {
           <SectionHead title="Vaccines" count={vaxOverdue} />
           <Row
             onPress={() => router.push({ pathname: "/vaccinations", params: { memberId } })}
-            leading={<Icon name="syringe" color={t.ink} />}
+            leading={<ArtDisc name="syringe" tint={vaxOverdue ? t.redTint : t.blueTint} size={44} />}
             title={vaxDue.length ? `${vaxDue.length} still to give` : "All given"}
             subtitle={vaxOverdue ? `${vaxOverdue} overdue` : `${vax.data.length - vaxDue.length} of ${vax.data.length} done`}
           />
@@ -168,17 +191,21 @@ export default function MemberScreen() {
           setMemberMode(true, member.id);
           router.replace({ pathname: "/member-mode", params: { memberId: member.id } });
         }}
-        leading={<Icon name="eye" color={t.ink} />}
+        leading={<IconTile icon="eye" color={tiles.violet} />}
         title={`Open Member Mode for ${first}`}
         subtitle="Large type, today only, one big button per dose"
       />
       {family.role === "ADMIN" && member.isManaged ? (
         <Row
           onPress={() => setInvite(true)}
-          leading={<Icon name="key" color={t.ink} />}
+          leading={<IconTile icon="key" color={tiles.marigold} />}
           title={`Let ${first} log in`}
           subtitle="On their own phone, seeing only their own health"
         />
+      ) : null}
+
+      {isAdmin ? (
+        <Row onPress={edit} leading={<IconTile icon="edit" color={tiles.slate} />} title="Edit details and picture" subtitle="Name, relation, date of birth, look" />
       ) : null}
 
       {invite ? <InviteSheet visible onClose={() => setInvite(false)} familyId={family.id} memberId={member.id} memberName={first} /> : null}

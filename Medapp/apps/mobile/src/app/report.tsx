@@ -7,6 +7,8 @@ import { space } from "../theme/tokens";
 import { dayParts, MONTHS, WEEKDAYS } from "../lib/dates";
 import { flagCounts } from "../components/rows";
 import { Icon, type IconName } from "../components/Icon";
+import { Art } from "../components/Art";
+import { TearOffLeaf } from "../components/calendar";
 import { Screen, TopBar, SectionHead, T, Notice, Button, SkeletonRows, ErrorRetry } from "../ui";
 
 const ORDER: Record<LabFlag, number> = { CRITICAL: 0, HIGH: 1, LOW: 1, UNKNOWN: 2, NORMAL: 3 };
@@ -17,7 +19,7 @@ function FlagWord({ flag }: { flag: LabFlag }) {
     CRITICAL: { label: "Critical", icon: "urgent", color: t.red, text: t.red },
     HIGH: { label: "High", icon: "attention", color: t.saffron, text: t.ink },
     LOW: { label: "Low", icon: "attention", color: t.saffron, text: t.ink },
-    NORMAL: { label: "Normal", icon: "check", color: t.blue, text: t.inkMuted },
+    NORMAL: { label: "Normal", icon: "check", color: t.green, text: t.green },
     UNKNOWN: { label: "Not rated", icon: "info", color: t.inkMuted, text: t.inkMuted },
   };
   const m = map[flag];
@@ -73,12 +75,13 @@ export default function Report() {
   return (
     <Screen>
       <TopBar title={member ? `${member.name}'s report` : "Lab report"} />
-      <View style={{ flexDirection: "row", alignItems: "flex-end", gap: space(3), paddingBottom: space(3), borderBottomWidth: 2, borderColor: t.ink }}>
-        <Text style={{ fontFamily: font.cBlack, fontSize: 80, lineHeight: 72, color: t.ink, letterSpacing: -2 }}>{d}</Text>
-        <View style={{ flex: 1, paddingBottom: 4 }}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: space(4), paddingTop: space(1), paddingBottom: space(4) }}>
+        <TearOffLeaf day={date} width={84} />
+        <View style={{ flex: 1 }}>
           <T v="title">Lab report</T>
-          <Text style={{ fontFamily: font.cSemibold, fontSize: 14, letterSpacing: 2.2, color: t.red, textTransform: "uppercase", marginTop: 4 }}>{`${WEEKDAYS[dow]}, ${MONTHS[m]} ${y}`}</Text>
+          <T v="small" muted style={{ marginTop: 2 }}>{`${WEEKDAYS[dow]}, ${d} ${MONTHS[m]} ${y}`}</T>
         </View>
+        <Art name="test_tube" size={48} />
       </View>
 
       {busy ? (
@@ -95,10 +98,10 @@ export default function Report() {
       ) : (
         <>
           {critical || outside ? (
-            <View style={{ flexDirection: "row", gap: space(6), paddingVertical: space(4), borderBottomWidth: 1, borderColor: t.rule }}>
-              {critical ? <Tally n={critical} label="Critical" color={t.red} /> : null}
-              {outside ? <Tally n={outside} label="Outside range" color={t.ink} /> : null}
-              <Tally n={r.results.length - critical - outside} label="In range" color={t.inkMuted} />
+            <View style={{ flexDirection: "row", gap: space(2), paddingVertical: space(2) }}>
+              {critical ? <Tally n={critical} label="Critical" color={t.red} bg={t.redTint} /> : null}
+              {outside ? <Tally n={outside} label="Outside range" color={t.ink} bg={t.saffronTint} /> : null}
+              <Tally n={r.results.length - critical - outside} label="In range" color={t.green} bg={t.greenTint} />
             </View>
           ) : null}
 
@@ -121,12 +124,12 @@ export default function Report() {
   );
 }
 
-function Tally({ n, label, color }: { n: number; label: string; color: string }) {
+function Tally({ n, label, color, bg }: { n: number; label: string; color: string; bg: string }) {
   const { font } = useTheme();
   return (
-    <View>
+    <View style={{ flex: 1, backgroundColor: bg, borderRadius: 16, paddingVertical: space(3), paddingHorizontal: space(3) }}>
       <Text style={{ fontFamily: font.cBold, fontSize: 34, lineHeight: 36, color, fontVariant: ["tabular-nums"] }}>{n}</Text>
-      <T v="caption" muted>{label}</T>
+      <T v="caption" color={color}>{label}</T>
     </View>
   );
 }

@@ -7,6 +7,7 @@ import type {
   LabReportDto,
   TrendDto,
   VaccinationDto,
+  MemberProfileDto,
 } from "@familyhealth/shared";
 import { api } from "./client";
 import { useSession } from "../stores/session";
@@ -35,6 +36,14 @@ export function useOverview(day: string) {
 export function useFamilies() {
   const user = useSession((s) => s.user);
   return useQuery({ queryKey: keys.families, queryFn: () => api.get<FamilyDto[]>("/families"), enabled: !!user });
+}
+
+/** Every profile the user can see, keyed by id, with its place in family order (which picks the marker colour). */
+export function useMemberDirectory() {
+  const families = useFamilies();
+  const map = new Map<string, { member: MemberProfileDto; index: number }>();
+  (families.data ?? []).flatMap((f) => f.members).forEach((m, index) => map.set(m.id, { member: m, index }));
+  return map;
 }
 
 /** The member profile from the families list (already cached by most screens). */

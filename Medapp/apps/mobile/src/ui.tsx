@@ -20,8 +20,9 @@ import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context"
 import { router } from "expo-router";
 import Svg, { Path } from "react-native-svg";
 import { useTheme } from "./theme/useTheme";
-import { type, space, gutter, radius, minTouch, memberTouch, avatarInks } from "./theme/tokens";
+import { type, space, gutter, radius, minTouch, memberTouch, memberHues, type Hue } from "./theme/tokens";
 import { Icon, type IconName } from "./components/Icon";
+import { Art, type ArtName } from "./components/Art";
 
 // ---------- text ----------
 
@@ -228,6 +229,24 @@ export function Row({
   );
 }
 
+/** A coloured rounded tile holding a white line icon: leading mark for settings and action rows. */
+export function IconTile({ icon, color, size = 34 }: { icon: IconName; color: string; size?: number }) {
+  return (
+    <View style={{ width: size, height: size, borderRadius: size * 0.28, backgroundColor: color, alignItems: "center", justifyContent: "center" }}>
+      <Icon name={icon} size={size * 0.56} color="#FFFFFF" strokeWidth={2} />
+    </View>
+  );
+}
+
+/** A tinted disc holding a 3D illustration: leading mark for content rows. */
+export function ArtDisc({ name, tint, size = 40 }: { name: ArtName; tint: string; size?: number }) {
+  return (
+    <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: tint, alignItems: "center", justifyContent: "center" }}>
+      <Art name={name} size={size * 0.62} />
+    </View>
+  );
+}
+
 // ---------- actions ----------
 
 type ButtonVariant = "primary" | "secondary" | "quiet" | "danger";
@@ -342,22 +361,25 @@ export function TakeButton({ onPress, loading, label = "Take" }: { onPress: () =
 
 export type DoseState = "PENDING" | "TAKEN" | "MISSED" | "SKIPPED" | "UPCOMING" | "PLANNED";
 
-/** Status word in condensed caps with its drawn glyph. Never colour alone. */
-export function StatusWord({ state }: { state: DoseState }) {
+/** Status as a tinted pill: drawn glyph plus a word, never colour alone. `bare` drops the pill (inside the pen ring). */
+export function StatusWord({ state, bare }: { state: DoseState; bare?: boolean }) {
   const { t, font, fontScale } = useTheme();
-  const map: Record<DoseState, { label: string; icon: IconName; color: string; glyph: string }> = {
-    TAKEN: { label: "Taken", icon: "check", color: t.ink, glyph: t.blue },
-    MISSED: { label: "Missed", icon: "close", color: t.red, glyph: t.red },
-    SKIPPED: { label: "Skipped", icon: "skip", color: t.inkMuted, glyph: t.inkMuted },
-    PENDING: { label: "Due", icon: "clock", color: t.ink, glyph: t.saffron },
-    UPCOMING: { label: "Upcoming", icon: "clock", color: t.inkMuted, glyph: t.inkMuted },
-    PLANNED: { label: "Planned", icon: "clock", color: t.inkMuted, glyph: t.inkMuted },
+  const map: Record<DoseState, { label: string; icon: IconName; color: string; bg: string }> = {
+    TAKEN: { label: "Taken", icon: "check", color: t.green, bg: t.greenTint },
+    MISSED: { label: "Missed", icon: "close", color: t.red, bg: t.redTint },
+    SKIPPED: { label: "Skipped", icon: "skip", color: t.inkMuted, bg: t.paperSunk },
+    PENDING: { label: "Due", icon: "clock", color: t.ink, bg: t.saffronTint },
+    UPCOMING: { label: "Later", icon: "clock", color: t.inkMuted, bg: t.paperSunk },
+    PLANNED: { label: "Planned", icon: "clock", color: t.inkMuted, bg: t.paperSunk },
   };
   const m = map[state];
   return (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }} accessibilityLabel={m.label}>
-      <Icon name={m.icon} size={16 * fontScale} color={m.glyph} strokeWidth={2.2} />
-      <Text style={{ color: m.color, fontFamily: font.cBold, fontSize: 14 * fontScale, letterSpacing: 1.2, textTransform: "uppercase" }}>{m.label}</Text>
+    <View
+      style={[{ flexDirection: "row", alignItems: "center", alignSelf: "flex-start", gap: 4 }, bare ? null : { backgroundColor: m.bg, borderRadius: radius.pill, paddingHorizontal: 10, minHeight: 28 * Math.min(fontScale, 1.3) }]}
+      accessibilityLabel={m.label}
+    >
+      <Icon name={m.icon} size={15 * fontScale} color={m.color} strokeWidth={2.4} />
+      <Text style={{ color: m.color, fontFamily: font.cBold, fontSize: 14 * fontScale, letterSpacing: 1, textTransform: "uppercase" }}>{m.label}</Text>
     </View>
   );
 }
@@ -386,10 +408,11 @@ export function PenRing({ children, color }: { children: ReactNode; color?: stri
 
 // ---------- people ----------
 
-export function inkFor(seed: string) {
+export function hueFor(seed: string, dark: boolean): Hue {
   let h = 0;
   for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) >>> 0;
-  return avatarInks[h % avatarInks.length];
+  const set = memberHues[dark ? "dark" : "light"];
+  return set[h % set.length];
 }
 
 /** Two letters, so family names that share an initial (Amma, Appa, Aarav) stay distinct. */
@@ -400,9 +423,10 @@ export function monogram(name: string) {
   return w.charAt(0).toUpperCase() + w.charAt(1).toLowerCase();
 }
 
-/** Flat disc with a monogram. seed (usually the member id) picks the tone. */
+/** Marker-tint disc with a monogram, for people without a 3D portrait (the signed-in caregiver). */
 export function Avatar({ name, size = 32, seed }: { name: string; size?: number; seed?: string }) {
-  const { font, dark, t } = useTheme();
+  const { font, dark } = useTheme();
+  const hue = hueFor(seed ?? name, dark);
   return (
     <View
       accessibilityElementsHidden
@@ -411,15 +435,12 @@ export function Avatar({ name, size = 32, seed }: { name: string; size?: number;
         width: size,
         height: size,
         borderRadius: size / 2,
-        backgroundColor: inkFor(seed ?? name),
-        // Dark discs need an edge on the night calendar.
-        borderWidth: dark ? 1 : 0,
-        borderColor: t.rule,
+        backgroundColor: hue.tint,
         alignItems: "center",
         justifyContent: "center",
       }}
     >
-      <Text style={{ color: "#FFFFFF", fontFamily: font.cBold, fontSize: size * 0.42, letterSpacing: 0.3 }}>{monogram(name)}</Text>
+      <Text style={{ color: hue.ink, fontFamily: font.cBold, fontSize: size * 0.42, letterSpacing: 0.3 }}>{monogram(name)}</Text>
     </View>
   );
 }
@@ -496,7 +517,7 @@ export function InlineError({ text }: { text?: string }) {
   );
 }
 
-/** Selectable chip. Selected chips are inked like a marked calendar date. */
+/** Selectable chip. Selected chips are circled in ballpoint blue with a check. */
 export function Chip({ label, selected, onPress, icon }: { label: string; selected?: boolean; onPress: () => void; icon?: IconName }) {
   const { t, font, fontScale } = useTheme();
   return (
@@ -510,15 +531,15 @@ export function Chip({ label, selected, onPress, icon }: { label: string; select
         paddingHorizontal: space(4),
         borderRadius: radius.pill,
         borderWidth: 1.5,
-        borderColor: selected ? t.ink : t.rule,
-        backgroundColor: selected ? t.ink : pressed ? t.paperSunk : t.paper,
+        borderColor: selected ? t.blue : t.rule,
+        backgroundColor: selected ? t.blueTint : pressed ? t.paperSunk : t.paper,
         flexDirection: "row",
         alignItems: "center",
         gap: 6,
       })}
     >
-      {selected ? <Icon name="check" size={16} color={t.paper} strokeWidth={2.4} /> : icon ? <Icon name={icon} size={16} color={t.ink} /> : null}
-      <Text style={{ color: selected ? t.paper : t.ink, fontFamily: font.semibold, fontSize: 15 * Math.min(fontScale, 1.2) }}>{label}</Text>
+      {selected ? <Icon name="check" size={16} color={t.blue} strokeWidth={2.4} /> : icon ? <Icon name={icon} size={16} color={t.ink} /> : null}
+      <Text style={{ color: selected ? t.blue : t.ink, fontFamily: font.semibold, fontSize: 15 * Math.min(fontScale, 1.2) }}>{label}</Text>
     </Pressable>
   );
 }
@@ -539,9 +560,9 @@ export function Stepper({ value, onChange, min = 0, max = 999, step = 1, label, 
         disabled={disabled}
         accessibilityRole="button"
         accessibilityLabel={a11y}
-        style={({ pressed }) => ({ width: 48, height: 48, borderRadius: 24, borderWidth: 1.5, borderColor: t.ink, alignItems: "center", justifyContent: "center", opacity: disabled ? 0.3 : pressed ? 0.6 : 1 })}
+        style={({ pressed }) => ({ width: 48, height: 48, borderRadius: 24, backgroundColor: t.blueTint, alignItems: "center", justifyContent: "center", opacity: disabled ? 0.35 : pressed ? 0.6 : 1, transform: [{ scale: pressed ? 0.94 : 1 }] })}
       >
-        <Icon name={icon} size={20} color={t.ink} strokeWidth={2} />
+        <Icon name={icon} size={20} color={t.blue} strokeWidth={2.2} />
       </Pressable>
     );
   };
@@ -575,7 +596,7 @@ export function Toggle({ label, detail, value, onChange }: { label: string; deta
 export function Segmented<K extends string>({ options, value, onChange }: { options: { key: K; label: string }[]; value: K; onChange: (k: K) => void }) {
   const { t, font, fontScale } = useTheme();
   return (
-    <View accessibilityRole="tablist" style={{ flexDirection: "row", borderWidth: 1.5, borderColor: t.ink, borderRadius: radius.pill, padding: 3, marginTop: space(4) }}>
+    <View accessibilityRole="tablist" style={{ flexDirection: "row", backgroundColor: t.paperSunk, borderRadius: radius.pill, padding: 4, marginTop: space(4) }}>
       {options.map((o) => {
         const on = o.key === value;
         return (
@@ -584,9 +605,9 @@ export function Segmented<K extends string>({ options, value, onChange }: { opti
             onPress={() => onChange(o.key)}
             accessibilityRole="tab"
             accessibilityState={{ selected: on }}
-            style={{ flex: 1, minHeight: 40, borderRadius: radius.pill, backgroundColor: on ? t.ink : "transparent", alignItems: "center", justifyContent: "center" }}
+            style={{ flex: 1, minHeight: 40, borderRadius: radius.pill, backgroundColor: on ? t.blue : "transparent", alignItems: "center", justifyContent: "center" }}
           >
-            <Text style={{ color: on ? t.paper : t.ink, fontFamily: font.semibold, fontSize: 15 * Math.min(fontScale, 1.2) }}>{o.label}</Text>
+            <Text style={{ color: on ? t.onBlue : t.ink, fontFamily: font.semibold, fontSize: 15 * Math.min(fontScale, 1.2) }}>{o.label}</Text>
           </Pressable>
         );
       })}
@@ -596,14 +617,14 @@ export function Segmented<K extends string>({ options, value, onChange }: { opti
 
 // ---------- feedback ----------
 
-export function Notice({ tone = "info", title, text, action }: { tone?: "info" | "urgent" | "attention"; title?: string; text: string; action?: ReactNode }) {
+export function Notice({ tone = "info", title, text, action, art }: { tone?: "info" | "urgent" | "attention" | "success"; title?: string; text: string; action?: ReactNode; art?: ArtName }) {
   const { t } = useTheme();
-  const bg = tone === "urgent" ? t.redTint : tone === "attention" ? t.saffronTint : t.blueTint;
-  const icon: IconName = tone === "urgent" ? "urgent" : tone === "attention" ? "attention" : "info";
-  const iconColor = tone === "urgent" ? t.red : tone === "attention" ? t.saffron : t.blue;
+  const bg = tone === "urgent" ? t.redTint : tone === "attention" ? t.saffronTint : tone === "success" ? t.greenTint : t.blueTint;
+  const icon: IconName = tone === "urgent" ? "urgent" : tone === "attention" ? "attention" : tone === "success" ? "check" : "info";
+  const iconColor = tone === "urgent" ? t.red : tone === "attention" ? t.saffron : tone === "success" ? t.green : t.blue;
   return (
-    <View style={{ backgroundColor: bg, borderRadius: radius.input, padding: space(4), marginTop: space(4), flexDirection: "row", gap: space(3) }}>
-      <Icon name={icon} size={22} color={iconColor} />
+    <View style={{ backgroundColor: bg, borderRadius: radius.card, padding: space(4), marginTop: space(4), flexDirection: "row", alignItems: art ? "center" : "flex-start", gap: space(3) }}>
+      {art ? <Art name={art} size={40} /> : <Icon name={icon} size={22} color={iconColor} />}
       <View style={{ flex: 1 }}>
         {title ? <T v="strong">{title}</T> : null}
         <T v="small" style={{ marginTop: title ? 2 : 0 }}>{text}</T>
@@ -613,10 +634,11 @@ export function Notice({ tone = "info", title, text, action }: { tone?: "info" |
   );
 }
 
-export function EmptyState({ title, text, action }: { title: string; text: string; action?: ReactNode }) {
+export function EmptyState({ title, text, action, art }: { title: string; text: string; action?: ReactNode; art?: ArtName }) {
   const { t } = useTheme();
   return (
     <View style={{ paddingVertical: space(8), paddingHorizontal: space(2), borderBottomWidth: 1, borderColor: t.rule, alignItems: "flex-start" }}>
+      {art ? <Art name={art} size={56} style={{ marginBottom: space(3) }} /> : null}
       <T v="strong">{title}</T>
       <T v="small" muted style={{ marginTop: space(1), maxWidth: 420 }}>{text}</T>
       {action ? <View style={{ alignSelf: "stretch" }}>{action}</View> : null}

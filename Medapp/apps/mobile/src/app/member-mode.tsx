@@ -4,10 +4,11 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useMemberDoses, useMember, useDoseAction } from "../api/hooks";
 import { useSession } from "../stores/session";
 import { useTheme } from "../theme/useTheme";
-import { space, memberTouch } from "../theme/tokens";
-import { todayDay, clock, dayParts, WEEKDAYS, MONTHS } from "../lib/dates";
+import { space, slotHues, memberTouch } from "../theme/tokens";
+import { todayDay, clock, dayParts, slotOf, WEEKDAYS, MONTHS } from "../lib/dates";
 import { DoseRow, doseState } from "../components/rows";
-import { Icon } from "../components/Icon";
+import { Art, formArt } from "../components/Art";
+import { TearOffLeaf } from "../components/calendar";
 import { Screen, SectionHead, T, Button, SkeletonRows, ErrorRetry, EmptyState } from "../ui";
 
 function greeting() {
@@ -20,7 +21,7 @@ export default function MemberMode() {
   const params = useLocalSearchParams<{ memberId?: string }>();
   const { memberModeId, setMemberMode } = useSession();
   const memberId = params.memberId ?? memberModeId ?? undefined;
-  const { t, font } = useTheme();
+  const { t, font, dark } = useTheme();
   const today = todayDay();
   const { member } = useMember(memberId);
   const doses = useMemberDoses(memberId, today);
@@ -36,8 +37,9 @@ export default function MemberMode() {
   const list = doses.data ?? [];
   const next = list.find((d) => doseState(d) === "PENDING") ?? list.find((d) => doseState(d) === "UPCOMING");
   const taken = list.filter((d) => d.status === "TAKEN").length;
-  const { d, m, dow } = dayParts(today);
+  const { m, dow } = dayParts(today);
   const first = member?.name.split(" ")[0] ?? "";
+  const sh = next ? slotHues[slotOf(next.dueAt)][dark ? "dark" : "light"] : null;
 
   const exit = () => {
     setMemberMode(false);
@@ -46,11 +48,11 @@ export default function MemberMode() {
 
   return (
     <Screen refreshControl={<RefreshControl refreshing={doses.isRefetching} onRefresh={() => doses.refetch()} tintColor={t.ink} />}>
-      <View style={{ flexDirection: "row", alignItems: "flex-end", gap: space(3), paddingTop: space(3), paddingBottom: space(3), borderBottomWidth: 2, borderColor: t.ink }}>
-        <Text style={{ fontFamily: font.cBlack, fontSize: 96, lineHeight: 84, color: dow === 0 ? t.red : t.ink, letterSpacing: -2 }}>{d}</Text>
-        <View style={{ flex: 1, paddingBottom: 4 }}>
-          <T v="title" numberOfLines={2}>{`${greeting()}${first ? `, ${first}` : ""}`}</T>
-          <Text style={{ fontFamily: font.cSemibold, fontSize: 20, letterSpacing: 2, color: t.red, textTransform: "uppercase", marginTop: 4 }}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: space(4), paddingTop: space(3), paddingBottom: space(2) }}>
+        <TearOffLeaf day={today} width={104} />
+        <View style={{ flex: 1 }}>
+          <T v="title" numberOfLines={3}>{`${greeting()}${first ? `, ${first}` : ""}`}</T>
+          <Text style={{ fontFamily: font.cSemibold, fontSize: 20, letterSpacing: 2, color: dow === 0 ? t.red : t.inkMuted, textTransform: "uppercase", marginTop: 4 }}>
             {`${WEEKDAYS[dow]}, ${MONTHS[m]}`}
           </Text>
         </View>
@@ -61,18 +63,23 @@ export default function MemberMode() {
       ) : doses.isError ? (
         <ErrorRetry onRetry={() => doses.refetch()} />
       ) : list.length === 0 ? (
-        <EmptyState title="No medicines today" text="When your family adds your medicines, they will show here." />
+        <EmptyState art="pill" title="No medicines today" text="When your family adds your medicines, they will show here." />
       ) : (
         <>
-          {next ? (
-            <View accessibilityLiveRegion="polite" style={{ paddingBottom: space(6), borderBottomWidth: 1, borderColor: t.rule }}>
-              <SectionHead title={doseState(next) === "PENDING" ? "Take now" : "Next medicine"} count={doseState(next) === "PENDING" ? 1 : undefined} />
-              <Text style={{ fontFamily: font.cBold, fontSize: 64, lineHeight: 68, color: t.ink, marginTop: space(4), fontVariant: ["tabular-nums"] }}>
-                {clock(next.dueAt).time}
-                <Text style={{ fontSize: 28, color: t.inkMuted }}>{` ${clock(next.dueAt).meridiem}`}</Text>
+          {next && sh ? (
+            <View accessibilityLiveRegion="polite" style={{ marginTop: space(4), padding: space(5), borderRadius: 28, backgroundColor: sh.tint }}>
+              <Text accessibilityRole="header" style={{ fontFamily: font.cBold, fontSize: 22, letterSpacing: 2.4, textTransform: "uppercase", color: sh.ink }}>
+                {doseState(next) === "PENDING" ? "Take now" : "Next medicine"}
               </Text>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: space(3) }}>
+                <Text style={{ flex: 1, fontFamily: font.cBold, fontSize: 64, lineHeight: 68, color: t.ink, marginTop: space(2), fontVariant: ["tabular-nums"] }}>
+                  {clock(next.dueAt).time}
+                  <Text style={{ fontSize: 28, color: sh.ink }}>{` ${clock(next.dueAt).meridiem}`}</Text>
+                </Text>
+                <Art name={formArt(next.form)} size={84} />
+              </View>
               <T v="display" color={t.blue} style={{ fontFamily: font.bold }}>{next.medicationName}</T>
-              <T style={{ marginTop: space(1) }} muted>
+              <T style={{ marginTop: space(1) }} color={sh.ink}>
                 {[next.strength, next.quantity && next.quantity > 1 ? `${next.quantity} tablets` : "1 tablet"].filter(Boolean).join(", ")}
               </T>
               {doseState(next) === "PENDING" ? (
@@ -84,14 +91,12 @@ export default function MemberMode() {
                   onPress={() => act.mutate({ id: next.id, action: "take" })}
                 />
               ) : (
-                <T muted style={{ marginTop: space(3) }}>Nothing to take right now. This page will show the button when it is time.</T>
+                <T color={sh.ink} style={{ marginTop: space(3) }}>Nothing to take right now. This page will show the button when it is time.</T>
               )}
             </View>
           ) : (
-            <View style={{ paddingVertical: space(8), flexDirection: "row", gap: space(4), alignItems: "center", borderBottomWidth: 1, borderColor: t.rule }}>
-              <View style={{ width: memberTouch, height: memberTouch, borderRadius: memberTouch / 2, backgroundColor: t.blueTint, alignItems: "center", justifyContent: "center" }}>
-                <Icon name="check" size={36} color={t.blue} strokeWidth={2.6} />
-              </View>
+            <View style={{ marginTop: space(4), padding: space(5), flexDirection: "row", gap: space(4), alignItems: "center", borderRadius: 28, backgroundColor: t.greenTint }}>
+              <Art name="party_popper" size={72} />
               <T v="title" style={{ flex: 1 }}>Nothing left to take today</T>
             </View>
           )}

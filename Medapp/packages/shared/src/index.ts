@@ -46,17 +46,32 @@ export const CreateFamilyInput = z.object({
 });
 export type CreateFamilyInput = z.infer<typeof CreateFamilyInput>;
 
+// "<figure>:<skin tone>", e.g. "old_woman:medium". The app owns the list of figures.
+export const AvatarStyle = z.string().regex(/^[a-z_]+:[a-z-]+$/, "Unknown avatar").max(48);
+
 export const CreateMemberInput = z.object({
   name: z.string().min(1).max(100),
   dob: z.string().date(), // YYYY-MM-DD
   sex: Sex,
   relation: z.string().min(1).max(50), // "Mother", "Son", ...
   timezone: z.string().min(1).max(64).optional(), // IANA, defaults to Asia/Kolkata
+  avatarStyle: AvatarStyle.optional(),
   consent: z.literal(true, {
     errorMap: () => ({ message: "Consent is required to add a member" }),
   }),
 });
 export type CreateMemberInput = z.infer<typeof CreateMemberInput>;
+
+export const UpdateMemberInput = z
+  .object({
+    name: z.string().min(1).max(100),
+    dob: z.string().date(),
+    sex: Sex,
+    relation: z.string().min(1).max(50),
+    avatarStyle: AvatarStyle.nullable(), // null resets to the look picked from age and sex
+  })
+  .partial();
+export type UpdateMemberInput = z.infer<typeof UpdateMemberInput>;
 
 export type MemberProfileDto = {
   id: string;
@@ -67,6 +82,7 @@ export type MemberProfileDto = {
   relation: string;
   isManaged: boolean;
   timezone: string;
+  avatarStyle: string | null;
 };
 
 export const CreateInviteInput = z.object({
@@ -141,6 +157,7 @@ export type DoseDto = {
   medicationId: string;
   medicationName: string;
   strength: string | null;
+  form?: string | null; // Tablet, Syrup, Drops... picks the medicine's picture
   dueAt: string;
   status: DoseStatus;
   takenAt: string | null;
