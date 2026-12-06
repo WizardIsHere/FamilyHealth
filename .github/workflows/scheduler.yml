@@ -29,4 +29,6 @@ jobs:
         env:
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
           SCHEDULER_URL: ${{ vars.SCHEDULER_URL }}
-        run: curl --fail-with-body --silent --show-error --max-time 240 -H "Authorization: Bearer $CRON_SECRET" "$SCHEDULER_URL/cron/frequent"
+        run: |
+          curl --fail-with-body --silent --show-error --max-time 240 \
+            -H "Authorization: Bearer $CRON_SECRET" "$SCHEDULER_URL/cron/frequent"
