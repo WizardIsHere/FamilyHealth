@@ -10,6 +10,7 @@ import { T, StatusWord, PenRing, TakeButton, Sheet, Button, ArtDisc, type DoseSt
 import { MemberAvatar, useHue } from "./MemberAvatar";
 import { Art, formArt } from "./Art";
 import { useDoseAction } from "../api/hooks";
+import { amountText } from "../lib/doseWords";
 
 const DUE_WINDOW_MS = 60 * 60 * 1000;
 
@@ -29,39 +30,42 @@ export function DoseRow({ dose, who, memberId }: { dose: DoseDto; who?: string; 
   const { time, meridiem } = clock(dose.dueAt);
   const busy = act.isPending && act.variables?.id === dose.id;
   const name = `${dose.medicationName}${dose.strength ? ` ${dose.strength}` : ""}`;
-  const extras = [state === "PENDING" ? "due now" : null, dose.quantity && dose.quantity > 1 ? `${dose.quantity} tablets` : null].filter(Boolean);
+  const extras = [state === "PENDING" ? "due now" : null, dose.quantity && dose.quantity > 1 ? amountText(dose.quantity, dose.form) : null].filter(Boolean);
   const detail = extras.length ? extras.join(", ") : dose.takenAt ? `taken at ${clock(dose.takenAt).time} ${clock(dose.takenAt).meridiem}` : null;
 
   return (
     <>
-      <Pressable
-        onPress={() => setOpen(true)}
-        disabled={dose.planned}
-        accessibilityRole="button"
-        accessibilityLabel={`${time} ${meridiem}, ${name}${who ? ` for ${who}` : ""}, ${state.toLowerCase()}`}
-        style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", minHeight: 60 * Math.min(fontScale, 1.3), borderBottomWidth: 1, borderColor: t.rule, opacity: pressed ? 0.6 : 1 })}
-      >
-        <View style={{ width: 64 * Math.min(fontScale, 1.3), alignSelf: "stretch", flexDirection: "row", alignItems: "center", borderRightWidth: 1, borderColor: t.rule }}>
-          <Text style={{ fontFamily: font.cSemibold, fontSize: 17 * fontScale, color: t.ink, fontVariant: ["tabular-nums"] }}>{time}</Text>
-          <Text style={{ fontFamily: font.cMedium, fontSize: 12 * fontScale, color: t.inkMuted, marginLeft: 3 }}>{meridiem}</Text>
-        </View>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: space(3), flex: 1, paddingLeft: space(3), paddingVertical: space(2) }}>
-          {who && memberId ? (
-            <MemberAvatar memberId={memberId} size={38} />
-          ) : isMember ? null : (
-            <ArtDisc name={formArt(dose.form)} tint={state === "TAKEN" ? t.greenTint : t.paperSunk} size={38} />
-          )}
-          <View style={{ flex: 1 }}>
-            <T v="entry" numberOfLines={2} color={state === "SKIPPED" ? t.inkMuted : undefined} style={state === "SKIPPED" ? { textDecorationLine: "line-through" } : null}>
-              {name}
-            </T>
-            <T v="small" muted numberOfLines={1}>
-              {who ? <Text style={{ color: hue.ink, fontFamily: font.semibold }}>{who}</Text> : null}
-              {who && detail ? ", " : null}
-              {detail ? (who ? detail : detail.charAt(0).toUpperCase() + detail.slice(1)) : who ? null : " "}
-            </T>
+      {/* The row opens the dose sheet; Take sits beside it, not inside it, so it stays its own button. */}
+      <View style={{ flexDirection: "row", alignItems: "center", minHeight: 60 * Math.min(fontScale, 1.3), borderBottomWidth: 1, borderColor: t.rule }}>
+        <Pressable
+          onPress={() => setOpen(true)}
+          disabled={dose.planned}
+          accessibilityRole="button"
+          accessibilityLabel={`${time} ${meridiem}, ${name}${who ? ` for ${who}` : ""}, ${state.toLowerCase()}`}
+          style={({ pressed }) => ({ flex: 1, alignSelf: "stretch", flexDirection: "row", alignItems: "center", opacity: pressed ? 0.6 : 1 })}
+        >
+          <View style={{ width: 64 * Math.min(fontScale, 1.3), alignSelf: "stretch", flexDirection: "row", alignItems: "center", borderRightWidth: 1, borderColor: t.rule }}>
+            <Text style={{ fontFamily: font.cSemibold, fontSize: 17 * fontScale, color: t.ink, fontVariant: ["tabular-nums"] }}>{time}</Text>
+            <Text style={{ fontFamily: font.cMedium, fontSize: 12 * fontScale, color: t.inkMuted, marginLeft: 3 }}>{meridiem}</Text>
           </View>
-        </View>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: space(3), flex: 1, paddingLeft: space(3), paddingVertical: space(2) }}>
+            {who && memberId ? (
+              <MemberAvatar memberId={memberId} size={38} />
+            ) : isMember ? null : (
+              <ArtDisc name={formArt(dose.form)} tint={state === "TAKEN" ? t.greenTint : t.paperSunk} size={38} />
+            )}
+            <View style={{ flex: 1 }}>
+              <T v="entry" numberOfLines={2} color={state === "SKIPPED" ? t.inkMuted : undefined} style={state === "SKIPPED" ? { textDecorationLine: "line-through" } : null}>
+                {name}
+              </T>
+              <T v="small" muted numberOfLines={1}>
+                {who ? <Text style={{ color: hue.ink, fontFamily: font.semibold }}>{who}</Text> : null}
+                {who && detail ? ", " : null}
+                {detail ? (who ? detail : detail.charAt(0).toUpperCase() + detail.slice(1)) : who ? null : " "}
+              </T>
+            </View>
+          </View>
+        </Pressable>
         <View style={{ paddingLeft: space(2) }}>
           {state === "PENDING" ? (
             <TakeButton loading={busy} onPress={() => act.mutate({ id: dose.id, action: "take" })} />
@@ -73,7 +77,7 @@ export function DoseRow({ dose, who, memberId }: { dose: DoseDto; who?: string; 
             <StatusWord state={state} />
           )}
         </View>
-      </Pressable>
+      </View>
 
       <Sheet visible={open} onClose={() => setOpen(false)} title={who ? `${who}'s dose` : "Dose"}>
         <View style={{ marginTop: space(4) }}>

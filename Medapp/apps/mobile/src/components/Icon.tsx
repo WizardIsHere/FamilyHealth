@@ -8,7 +8,8 @@ export type IconName =
   | "today" | "family" | "reports" | "settings" | "check" | "close" | "clock" | "chevronRight"
   | "chevronLeft" | "chevronDown" | "plus" | "minus" | "camera" | "image" | "pill" | "syringe"
   | "trash" | "edit" | "download" | "logout" | "key" | "userPlus" | "eye" | "bell" | "back"
-  | "skip" | "shield" | "document" | "link" | "moon" | "trend" | "info" | "urgent" | "attention";
+  | "skip" | "shield" | "document" | "link" | "moon" | "trend" | "info" | "urgent" | "attention"
+  | "speaker" | "stop" | "undo";
 
 type Props = { name: IconName; size?: number; color: string; strokeWidth?: number; accent?: string };
 
@@ -72,6 +73,12 @@ export function Icon({ name, size = 24, color, strokeWidth = 1.7, accent }: Prop
         return (<><Circle cx={10} cy={8} r={3.4} {...p} /><Path d="M3.5 20c0-3.6 2.9-6.2 6.5-6.2 1.6 0 3 .5 4.1 1.3M18 13.5v6M15 16.5h6" {...p} /></>);
       case "eye":
         return (<><Path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" {...p} /><Circle cx={12} cy={12} r={3} {...p} /></>);
+      case "speaker":
+        return <Path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4zM15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" {...p} />;
+      case "stop":
+        return <Rect x={6.5} y={6.5} width={11} height={11} rx={1.5} {...p} />;
+      case "undo":
+        return <Path d="M9 5.5L4.5 10 9 14.5M4.5 10H14a5.5 5.5 0 0 1 0 11h-3" {...p} />;
       case "bell":
         return <Path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.8 1.8H4.2zM10 20.5a2 2 0 0 0 4 0" {...p} />;
       case "shield":

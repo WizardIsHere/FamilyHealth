@@ -15,6 +15,8 @@ import {
 } from "@expo-google-fonts/barlow-condensed";
 import { useSession } from "../stores/session";
 import { color } from "../theme/tokens";
+import { DoseReminders } from "../hooks/useDoseReminders";
+import { UndoBar } from "../components/UndoBar";
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 30_000, retry: 1 } } });
 
@@ -68,6 +70,8 @@ export default function RootLayout() {
           <Stack.Screen name="join" options={{ presentation: "modal" }} />
           <Stack.Screen name="member-mode" options={{ gestureEnabled: false }} />
         </Stack>
+        <UndoBar />
+        <DoseReminders />
       </QueryClientProvider>
     </SafeAreaProvider>
   );

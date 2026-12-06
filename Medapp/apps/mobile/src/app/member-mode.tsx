@@ -10,6 +10,8 @@ import { DoseRow, doseState } from "../components/rows";
 import { Art, formArt } from "../components/Art";
 import { TearOffLeaf } from "../components/calendar";
 import { Screen, SectionHead, T, Button, SkeletonRows, ErrorRetry, EmptyState } from "../ui";
+import { amountText, doseSentence } from "../lib/doseWords";
+import { speak, stopSpeaking, useSpeech } from "../lib/speech";
 
 /** Display size that keeps the longest word of a medicine name on one line inside the next-dose card. */
 function nameSize(name: string, screenWidth: number) {
@@ -48,6 +50,17 @@ export default function MemberMode() {
   const { m, dow } = dayParts(today);
   const first = member?.name.split(" ")[0] ?? "";
   const sh = next ? slotHues[slotOf(next.dueAt)][dark ? "dark" : "light"] : null;
+  const speaking = useSpeech((s) => s.speaking);
+  const autoRead = useSpeech((s) => s.autoRead);
+  const sentence = next
+    ? doseSentence(next, { dueNow: doseState(next) === "PENDING", time: `${clock(next.dueAt).time} ${clock(next.dueAt).meridiem}` })
+    : null;
+
+  // Opened from a dose reminder: say the dose once, so nobody has to read small print first.
+  useEffect(() => {
+    if (sentence && autoRead && useSpeech.getState().takeAutoRead()) speak(sentence);
+  }, [sentence, autoRead]);
+  useEffect(() => stopSpeaking, []);
 
   const exit = () => {
     setMemberMode(false);
@@ -88,8 +101,15 @@ export default function MemberMode() {
               </View>
               <T v="display" color={t.blue} style={{ fontFamily: font.bold, fontSize: nameSize(next.medicationName, width), lineHeight: Math.round(nameSize(next.medicationName, width) * 1.1) }}>{next.medicationName}</T>
               <T style={{ marginTop: space(1) }} color={sh.ink}>
-                {[next.strength, next.quantity && next.quantity > 1 ? `${next.quantity} tablets` : "1 tablet"].filter(Boolean).join(", ")}
+                {[next.strength, amountText(next.quantity, next.form), next.instructions].filter(Boolean).join(", ")}
               </T>
+              <Button
+                variant="secondary"
+                icon={speaking ? "stop" : "speaker"}
+                label={speaking ? "Stop reading" : "Read aloud"}
+                accessibilityLabel={speaking ? "Stop reading" : `Read aloud: ${next.medicationName}`}
+                onPress={() => (speaking ? stopSpeaking() : sentence && speak(sentence))}
+              />
               {doseState(next) === "PENDING" ? (
                 <Button
                   label="I took it"

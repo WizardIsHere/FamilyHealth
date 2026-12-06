@@ -11,6 +11,7 @@ import type {
 } from "@familyhealth/shared";
 import { api } from "./client";
 import { useSession } from "../stores/session";
+import { useUndo } from "../stores/undo";
 
 export const keys = {
   overview: (day: string) => ["overview", day] as const,
@@ -93,16 +94,46 @@ export function useVaccinations(memberId?: string) {
   return useQuery({ queryKey: keys.vax(memberId ?? ""), queryFn: () => api.get<VaccinationDto[]>(`/members/${memberId}/vaccinations`), enabled: !!memberId });
 }
 
+export type DoseAction = "take" | "skip" | "undo";
+
+// The request in flight for each dose, so an Undo is sent only after the tap it reverses.
+const inflight = new Map<string, Promise<unknown>>();
+
+const NEXT_STATUS = { take: "TAKEN", skip: "SKIPPED", undo: "PENDING" } as const;
+
+/** The dose's name from whichever cached list has it, for the Undo bar. */
+function cachedDoseName(qc: ReturnType<typeof useQueryClient>, id: string) {
+  const lists = [
+    ...qc.getQueriesData<OverviewDto>({ queryKey: ["overview"] }).map(([, d]) => d?.doses ?? []),
+    ...qc.getQueriesData<DoseDto[]>({ queryKey: ["doses"] }).map(([, d]) => d ?? []),
+  ];
+  for (const list of lists) {
+    const d = list.find((x) => x.id === id);
+    if (d) return d.medicationName;
+  }
+  return "Dose";
+}
+
 /**
- * Take or skip a dose. Optimistic: every cached list containing the dose flips at
+ * Take, skip or undo a dose. Optimistic: every cached list containing the dose flips at
  * once, then everything dose-shaped refetches to pick up refill counts and alerts.
+ * Taking or skipping offers Undo for a few seconds (components/UndoBar).
  */
 export function useDoseAction() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, action }: { id: string; action: "take" | "skip" }) => api.post(`/doses/${id}/${action}`),
+    mutationFn: async ({ id, action }: { id: string; action: DoseAction }) => {
+      if (action === "undo") await inflight.get(id)?.catch(() => {});
+      const request = api.post(`/doses/${id}/${action}`);
+      inflight.set(id, request);
+      try {
+        return await request;
+      } finally {
+        if (inflight.get(id) === request) inflight.delete(id);
+      }
+    },
     onMutate: async ({ id, action }) => {
-      const status = action === "take" ? ("TAKEN" as const) : ("SKIPPED" as const);
+      const status = NEXT_STATUS[action];
       const takenAt = action === "take" ? new Date().toISOString() : null;
       await qc.cancelQueries({ queryKey: ["overview"] });
       await qc.cancelQueries({ queryKey: ["doses"] });
@@ -110,13 +141,19 @@ export function useDoseAction() {
         ...qc.getQueriesData<OverviewDto>({ queryKey: ["overview"] }),
         ...qc.getQueriesData<DoseDto[]>({ queryKey: ["doses"] }),
       ];
+      if (action !== "undo") {
+        useUndo.getState().show(id, `${cachedDoseName(qc, id)} marked as ${action === "take" ? "taken" : "skipped"}`);
+      }
       qc.setQueriesData<OverviewDto>({ queryKey: ["overview"] }, (old) =>
         old ? { ...old, doses: old.doses.map((d) => (d.id === id ? { ...d, status, takenAt } : d)) } : old
       );
       qc.setQueriesData<DoseDto[]>({ queryKey: ["doses"] }, (old) => old?.map((d) => (d.id === id ? { ...d, status, takenAt } : d)));
       return { snapshots };
     },
-    onError: (_e, _v, ctx) => ctx?.snapshots.forEach(([key, data]) => qc.setQueryData(key, data)),
+    onError: (_e, { id }, ctx) => {
+      ctx?.snapshots.forEach(([key, data]) => qc.setQueryData(key, data));
+      useUndo.getState().clear(id);
+    },
     onSettled: () => {
       qc.invalidateQueries({ queryKey: ["overview"] });
       qc.invalidateQueries({ queryKey: ["doses"] });
