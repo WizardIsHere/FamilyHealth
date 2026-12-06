@@ -3,7 +3,9 @@ import { authRouter } from "./auth.js";
 import { accountRouter } from "./account.js";
 import { familiesRouter, invitesRouter, membersRouter } from "./families.js";
 import { medicationsRouter } from "./medications.js";
-import { pushTokensRouter, runDoseCheck, runVaccineCheck } from "./notifications.js";
+import { pushTokensRouter, runAppointmentCheck, runDoseCheck, runVaccineCheck } from "./notifications.js";
+import { readingsRouter } from "./readings.js";
+import { appointmentsRouter } from "./appointments.js";
 import { reportsRouter, resumePendingReports } from "./reports.js";
 import { vaccinationsRouter } from "./vaccinations.js";
 import { overviewRouter } from "./overview.js";
@@ -45,6 +47,8 @@ app.use(medicationsRouter);
 app.use("/push-tokens", pushTokensRouter);
 app.use(reportsRouter);
 app.use(vaccinationsRouter);
+app.use(readingsRouter);
+app.use(appointmentsRouter);
 app.use(overviewRouter);
 
 app.use((err: Error, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
@@ -67,4 +71,5 @@ if (!process.env.VERCEL) {
   // proper scheduler (e.g. cron worker) if the API ever runs as multiple instances.
   setInterval(() => runDoseCheck().catch((err) => console.error("dose check failed", err)), 5 * 60 * 1000);
   setInterval(() => runVaccineCheck().catch((err) => console.error("vaccine check failed", err)), 60 * 60 * 1000);
+  setInterval(() => runAppointmentCheck().catch((err) => console.error("appointment check failed", err)), 15 * 60 * 1000);
 }

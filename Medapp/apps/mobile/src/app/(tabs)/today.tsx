@@ -5,9 +5,10 @@ import type { AlertDto, OverviewDoseDto, OverviewDto } from "@familyhealth/share
 import { useOverview } from "../../api/hooks";
 import { useTheme } from "../../theme/useTheme";
 import { space } from "../../theme/tokens";
-import { todayDay, slotOf, relativeDay, type Slot } from "../../lib/dates";
+import { todayDay, slotOf, relativeDay, addDays, type Slot } from "../../lib/dates";
 import { DateHeader, DateStrip, SlotHead, type TallyMark } from "../../components/calendar";
 import { DoseRow, AlertRow, doseState } from "../../components/rows";
+import { AppointmentRow, openAppointment } from "../../components/appointments";
 import { Art } from "../../components/Art";
 import { useHue } from "../../components/MemberAvatar";
 import { Screen, SectionHead, T, Button, EmptyState, SkeletonRows, ErrorRetry, Row, Notice, ArtDisc } from "../../ui";
@@ -36,6 +37,8 @@ function openAlert(a: AlertDto) {
       return router.push({ pathname: "/vaccinations", params: { memberId: a.memberId } });
     case "LAB_FLAG":
       return router.push({ pathname: "/report", params: { reportId: a.targetId } });
+    case "READING":
+      return router.push({ pathname: "/readings", params: { memberId: a.memberId, kind: a.targetId } });
     default:
       return router.push({ pathname: "/member/[memberId]", params: { memberId: a.memberId } });
   }
@@ -62,6 +65,11 @@ export default function Today() {
   const missedOnDay = doses.some((d) => d.status === "MISSED");
   const multipleMembers = (data?.members.length ?? 0) > 1;
   const lowStock = (data?.stock ?? []).filter((s) => s.daysLeft !== null).sort((a, b) => (a.daysLeft ?? 0) - (b.daysLeft ?? 0));
+  const appointments = data?.appointments ?? [];
+  const dayAppointments = appointments.filter((a) => a.date === day);
+  const comingUp = isToday ? appointments.filter((a) => a.date > day && a.date <= addDays(day, 14)).slice(0, 3) : [];
+  const apptDays = [...new Set(appointments.map((a) => a.date))];
+  const canEditFor = (memberId: string) => data?.members.find((m) => m.id === memberId)?.role !== "MEMBER";
   const marks: TallyMark[] = [...doses]
     .sort((a, b) => a.dueAt.localeCompare(b.dueAt))
     .map((d) => (d.status === "TAKEN" ? "taken" : d.status === "MISSED" ? "missed" : d.status === "SKIPPED" ? "skipped" : "open"));
@@ -71,7 +79,7 @@ export default function Today() {
       refreshControl={<RefreshControl refreshing={overview.isRefetching} onRefresh={() => overview.refetch()} tintColor={t.ink} />}
     >
       <DateHeader day={day} tally={doses.length && day <= todayDay() ? { done: taken, total: doses.length, label: isToday ? "doses taken" : "taken", marks } : undefined} />
-      <DateStrip value={day} onChange={setDay} marks={missedOnDay ? { [day]: "red" } : undefined} />
+      <DateStrip value={day} onChange={setDay} marks={missedOnDay ? { [day]: "red" } : undefined} appointments={apptDays} />
 
       {overview.isPending ? (
         <View style={{ marginTop: space(6) }}>
@@ -92,6 +100,15 @@ export default function Today() {
             </View>
           ) : isToday ? (
             <Notice tone="success" art="party_popper" title="Everyone is on track" text="Nothing needs attention today." />
+          ) : null}
+
+          {dayAppointments.length > 0 ? (
+            <View>
+              <SectionHead title="Appointments" meta={`${dayAppointments.length}`} />
+              {dayAppointments.map((a) => (
+                <AppointmentRow key={a.id} a={a} lead="time" who={multipleMembers} onPress={canEditFor(a.memberId) ? () => openAppointment(a) : undefined} />
+              ))}
+            </View>
           ) : null}
 
           {doses.length === 0 ? (
@@ -121,6 +138,15 @@ export default function Today() {
                 shareText(daySummary(data)).catch(() => {});
               }}
             />
+          ) : null}
+
+          {comingUp.length > 0 ? (
+            <View>
+              <SectionHead title="Coming up" meta="next two weeks" />
+              {comingUp.map((a) => (
+                <AppointmentRow key={a.id} a={a} who={multipleMembers} onPress={canEditFor(a.memberId) ? () => openAppointment(a) : undefined} />
+              ))}
+            </View>
           ) : null}
 
           {isToday && lowStock.length > 0 ? (

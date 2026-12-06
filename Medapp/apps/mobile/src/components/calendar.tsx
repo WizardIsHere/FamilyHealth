@@ -135,10 +135,13 @@ export function DateStrip({
   value,
   onChange,
   marks,
+  appointments,
 }: {
   value: string;
   onChange: (day: string) => void;
   marks?: Record<string, "red" | "amber">;
+  /** Days with a doctor's appointment, marked with a blue dot. */
+  appointments?: string[];
 }) {
   const { t, font, fontScale } = useTheme();
   const today = todayDay();
@@ -173,6 +176,7 @@ export function DateStrip({
           const sunday = dow === 0;
           const isToday = day === today;
           const mark = marks?.[day];
+          const appt = appointments?.includes(day);
           const fg = on ? t.paper : sunday ? t.red : t.ink;
           return (
             <Pressable
@@ -180,7 +184,7 @@ export function DateStrip({
               onPress={() => onChange(day)}
               accessibilityRole="tab"
               accessibilityState={{ selected: on }}
-              accessibilityLabel={`${WEEKDAYS[dow]} ${d}${isToday ? ", today" : ""}${mark === "red" ? ", missed doses" : ""}`}
+              accessibilityLabel={`${WEEKDAYS[dow]} ${d}${isToday ? ", today" : ""}${mark === "red" ? ", missed doses" : ""}${appt ? ", appointment" : ""}`}
               style={({ pressed }) => ({
                 flex: 1,
                 minHeight: 62,
@@ -197,8 +201,9 @@ export function DateStrip({
               <Text style={{ fontFamily: font.cBold, fontSize: 27 * Math.min(fontScale, 1.3), lineHeight: 30 * Math.min(fontScale, 1.3), color: fg, fontVariant: ["tabular-nums"], textDecorationLine: isToday && !on ? "underline" : "none" }}>
                 {d}
               </Text>
-              <View style={{ height: 6, alignItems: "center", justifyContent: "center" }}>
+              <View style={{ height: 6, flexDirection: "row", gap: 3, alignItems: "center", justifyContent: "center" }}>
                 {mark ? <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: mark === "red" ? t.red : t.saffron }} /> : null}
+                {appt ? <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: on ? t.paper : t.blue }} /> : null}
               </View>
             </Pressable>
           );

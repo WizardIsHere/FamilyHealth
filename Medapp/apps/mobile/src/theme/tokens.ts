@@ -23,6 +23,10 @@ export type Theme = {
   greenTint: string;
   scrim: string;
   shadow: string;
+  // Two chart series (top/bottom blood pressure, fasting/after-meal sugar). Checked for
+  // colour-blind separation and contrast against paper; never used for status.
+  seriesA: string;
+  seriesB: string;
 };
 
 const light: Theme = {
@@ -44,6 +48,8 @@ const light: Theme = {
   greenTint: "#DDF3E4",
   scrim: "rgba(22,22,22,0.45)",
   shadow: "#161616",
+  seriesA: "#1F4FA8",
+  seriesB: "#0D8F7A",
 };
 
 // The same calendar read at night: ink ground, paper text, inks lifted for contrast.
@@ -66,6 +72,8 @@ const dark: Theme = {
   greenTint: "#15301F",
   scrim: "rgba(0,0,0,0.6)",
   shadow: "#000000",
+  seriesA: "#7393EA",
+  seriesB: "#2FAE8F",
 };
 
 export const color = { light, dark };

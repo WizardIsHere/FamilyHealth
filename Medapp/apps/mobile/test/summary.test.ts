@@ -25,6 +25,10 @@ test("one line per person: taken, missed, still to come, then other alerts", () 
       { id: "2", kind: "REFILL_LOW", severity: "amber", memberId: "a", memberName: "Amma", title: "Amma's Metformin is running low", detail: "6 left, about 3 days", targetId: "y" },
     ],
     stock: [],
+    appointments: [
+      { id: "v1", memberId: "c", memberName: "Aarav", doctor: "Dr. Kavya Nair", purpose: "Cough for a week", place: null, startsAt: local(17), date: "2026-12-07", notes: null },
+      { id: "v2", memberId: "b", memberName: "Appa", doctor: "Dr. Meera Rao", purpose: null, place: null, startsAt: new Date(2026, 11, 10, 10, 30).toISOString(), date: "2026-12-10", notes: null },
+    ],
   };
   const text = daySummary(o, new Date(2026, 11, 7, 12).getTime());
   assert.equal(
@@ -34,6 +38,8 @@ test("one line per person: taken, missed, still to come, then other alerts", () 
       "Amma: 1 of 3 taken, missed Amlodipine 500 mg at 8:00 AM, 1 still to come.",
       "Appa: 1 of 1 taken.",
       "Aarav: no medicines today.",
+      "",
+      "Aarav: Dr. Kavya Nair at 5:00 PM (Cough for a week).",
       "",
       "Amma's Metformin is running low (6 left, about 3 days).",
       "",

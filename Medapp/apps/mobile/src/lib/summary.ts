@@ -10,7 +10,8 @@ const at = (iso: string) => {
 
 /**
  * "Iyer family, Mon 7 Dec" then one line per person: how many doses were taken, what
- * was missed and what is still to come, then anything else that needs attention.
+ * was missed and what is still to come, then the day's appointments, then anything
+ * else that needs attention.
  */
 export function daySummary(o: OverviewDto, now = Date.now()): string {
   const family = o.members[0]?.familyName.replace(/\s*\(demo\)$/, "");
@@ -29,6 +30,10 @@ export function daySummary(o: OverviewDto, now = Date.now()): string {
     if (missed.length) parts.push(`missed ${missed.map((d) => `${medName(d)} at ${at(d.dueAt)}`).join(" and ")}`);
     if (toCome) parts.push(`${toCome} still to come`);
     lines.push(`${parts.join(", ")}.`);
+  }
+  const visits = (o.appointments ?? []).filter((a) => a.date === o.date);
+  if (visits.length) {
+    lines.push("", ...visits.map((a) => `${a.memberName.split(" ")[0]}: ${a.doctor} at ${at(a.startsAt)}${a.purpose ? ` (${a.purpose})` : ""}.`));
   }
   if (o.date === o.today) {
     const others = o.alerts.filter((a) => a.kind !== "MISSED_DOSE");

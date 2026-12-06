@@ -1,6 +1,6 @@
 import { Router, type Request } from "express";
 import { timingSafeEqual } from "node:crypto";
-import { runDoseCheck, runVaccineCheck } from "./notifications.js";
+import { runAppointmentCheck, runDoseCheck, runVaccineCheck } from "./notifications.js";
 import { resumePendingReports } from "./reports.js";
 import { sweepRateLimits } from "./lib/ratelimit.js";
 import { resetDemo } from "./demoData.js";
@@ -12,8 +12,8 @@ import { resetDemo } from "./demoData.js";
 //   GET /cron/daily     Vercel Cron, once a day (vercel.json). Vaccine reminders and
 //                       housekeeping; with DEMO_MODE=1 it also resets the public demo.
 //   GET /cron/frequent  Every 5 minutes, from any scheduler (.github/workflows/scheduler.yml,
-//                       or Vercel Cron on a paid plan). Missed-dose and refill alerts, and
-//                       retries reports stuck mid-analysis.
+//                       or Vercel Cron on a paid plan). Missed-dose alerts, the day-before
+//                       appointment reminder, and retries of reports stuck mid-analysis.
 export const cronRouter = Router();
 
 function authorized(req: Request) {
@@ -32,6 +32,7 @@ cronRouter.get("/daily", async (req, res) => {
   const demo = process.env.DEMO_MODE === "1";
   if (demo) await resetDemo();
   await runVaccineCheck();
+  await runAppointmentCheck();
   await runDoseCheck();
   await sweepRateLimits();
   res.json({ ok: true, demoReset: demo });
@@ -40,6 +41,7 @@ cronRouter.get("/daily", async (req, res) => {
 cronRouter.get("/frequent", async (req, res) => {
   if (!authorized(req)) return res.sendStatus(401);
   await runDoseCheck();
+  await runAppointmentCheck();
   const reportsRetried = await resumePendingReports(STUCK_REPORT_MS);
   res.json({ ok: true, reportsRetried });
 });

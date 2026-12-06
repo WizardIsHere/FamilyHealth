@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { View, Text, Pressable, RefreshControl, useWindowDimensions, Platform, BackHandler } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
-import { useMemberDoses, useMember, useDoseAction } from "../api/hooks";
+import { useMemberDoses, useMember, useDoseAction, useAppointments, useReadings } from "../api/hooks";
 import { useSession } from "../stores/session";
 import { useTheme } from "../theme/useTheme";
 import { space, slotHues, memberTouch } from "../theme/tokens";
@@ -36,6 +36,12 @@ export default function MemberMode() {
   const doses = useMemberDoses(memberId, today);
   const act = useDoseAction();
   const { width } = useWindowDimensions();
+  const appts = useAppointments(memberId);
+  // Someone who has checked their blood pressure or sugar this month gets a button to write it down.
+  const bp = useReadings(memberId, "BP", 30);
+  const sugar = useReadings(memberId, "SUGAR", 30);
+  const visit = (appts.data ?? []).find((a) => a.date === today && new Date(a.startsAt).getTime() > Date.now() - 2 * 3600 * 1000);
+  const writeDown = (kind: "BP" | "SUGAR") => router.push({ pathname: "/add-reading", params: { memberId, kind } });
 
   // Android's back button stays in Member Mode when there is a screen behind it to fall
   // back to; with nothing behind, it closes the app as usual. Only the press and hold exits.
@@ -143,6 +149,25 @@ export default function MemberMode() {
           ))}
         </>
       )}
+
+      {visit ? (
+        <View accessible accessibilityLabel={`Doctor today at ${clock(visit.startsAt).time} ${clock(visit.startsAt).meridiem}: ${visit.doctor}${visit.place ? `, ${visit.place}` : ""}`} style={{ marginTop: space(6), padding: space(5), flexDirection: "row", gap: space(4), alignItems: "center", borderRadius: 28, backgroundColor: t.blueTint }}>
+          <Art name="stethoscope" size={64} />
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontFamily: font.cBold, fontSize: 20, letterSpacing: 2.2, textTransform: "uppercase", color: t.blue }}>Doctor today</Text>
+            <Text style={{ fontFamily: font.cBold, fontSize: 44, lineHeight: 48, color: t.ink, fontVariant: ["tabular-nums"] }}>
+              {clock(visit.startsAt).time}
+              <Text style={{ fontSize: 22, color: t.inkMuted }}>{` ${clock(visit.startsAt).meridiem}`}</Text>
+            </Text>
+            <T v="strong">{visit.doctor}</T>
+            {visit.place ? <T muted>{visit.place}</T> : null}
+          </View>
+        </View>
+      ) : null}
+
+      {bp.data?.length || sugar.data?.length ? <SectionHead title="Write it down" /> : null}
+      {bp.data?.length ? <Button label="My blood pressure" icon="plus" variant="secondary" big onPress={() => writeDown("BP")} /> : null}
+      {sugar.data?.length ? <Button label="My blood sugar" icon="plus" variant="secondary" big onPress={() => writeDown("SUGAR")} /> : null}
 
       <Pressable
         onLongPress={exit}

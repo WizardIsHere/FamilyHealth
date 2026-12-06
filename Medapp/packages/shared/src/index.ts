@@ -194,10 +194,122 @@ export type AdherenceDto = {
   days: AdherenceDayDto[]; // only days that had doses, up to today
 };
 
+// ---- readings (blood pressure, blood sugar) ----
+export const ReadingKind = z.enum(["BP", "SUGAR"]);
+export type ReadingKind = z.infer<typeof ReadingKind>;
+
+export const SugarContext = z.enum(["FASTING", "AFTER_MEAL", "RANDOM"]);
+export type SugarContext = z.infer<typeof SugarContext>;
+
+const readingCommon = {
+  takenAt: z.string().datetime({ offset: true }).optional(), // defaults to now
+  note: z.string().trim().max(200).optional(),
+  self: z.boolean().optional(), // the person wrote it down themselves (Member Mode)
+};
+export const CreateReadingInput = z
+  .discriminatedUnion("kind", [
+    z.object({
+      kind: z.literal("BP"),
+      systolic: z.number().int().min(60, "That top number looks too low").max(260, "That top number looks too high"),
+      diastolic: z.number().int().min(30, "That bottom number looks too low").max(180, "That bottom number looks too high"),
+      pulse: z.number().int().min(30).max(220).optional(),
+      ...readingCommon,
+    }),
+    z.object({
+      kind: z.literal("SUGAR"),
+      sugar: z.number().int().min(20, "That value looks too low").max(600, "That value looks too high"), // mg/dL
+      context: z.enum(SugarContext.options, { errorMap: () => ({ message: "Say when it was taken: fasting, after a meal, or another time" }) }),
+      ...readingCommon,
+    }),
+  ])
+  .superRefine((r, ctx) => {
+    if (r.kind === "BP" && r.systolic <= r.diastolic)
+      ctx.addIssue({ code: "custom", path: ["diastolic"], message: "The top number is always the bigger one" });
+  });
+export type CreateReadingInput = z.infer<typeof CreateReadingInput>;
+
+export type ReadingFlag = "VERY_LOW" | "LOW" | "NORMAL" | "HIGH" | "VERY_HIGH";
+
+export type ReadingDto = {
+  id: string;
+  memberId: string;
+  kind: ReadingKind;
+  systolic: number | null;
+  diastolic: number | null;
+  pulse: number | null;
+  sugar: number | null;
+  context: SugarContext | null;
+  takenAt: string;
+  note: string | null;
+  /** Who wrote it down, when it wasn't the person themselves. */
+  recordedBy: string | null;
+  flag: ReadingFlag;
+};
+
+/**
+ * Where a reading sits against the usual adult targets. These are the general ones,
+ * not a diagnosis: a doctor may set different targets for one person.
+ *  - Blood pressure (ISH 2020): high from 140/90, very high from 180/120 (urgent),
+ *    low under 90/60.
+ *  - Blood sugar in mg/dL (ADA): low under 70, very low under 54; high over 130
+ *    fasting or over 180 after a meal or at another time; very high from 300.
+ */
+export function readingFlag(r: { kind: ReadingKind; systolic?: number | null; diastolic?: number | null; sugar?: number | null; context?: SugarContext | null }): ReadingFlag {
+  if (r.kind === "BP") {
+    const sys = r.systolic ?? 0;
+    const dia = r.diastolic ?? 0;
+    if (sys >= 180 || dia >= 120) return "VERY_HIGH";
+    if (sys >= 140 || dia >= 90) return "HIGH";
+    if (sys < 90 || dia < 60) return "LOW";
+    return "NORMAL";
+  }
+  const v = r.sugar ?? 0;
+  if (v < 54) return "VERY_LOW";
+  if (v < 70) return "LOW";
+  if (v >= 300) return "VERY_HIGH";
+  if (v > (r.context === "FASTING" ? 130 : 180)) return "HIGH";
+  return "NORMAL";
+}
+
+// ---- appointments ----
+export const CreateAppointmentInput = z.object({
+  doctor: z.string().trim().min(1, "Write who the appointment is with").max(100),
+  purpose: z.string().trim().max(120).optional(),
+  place: z.string().trim().max(160).optional(),
+  startsAt: z.string().datetime({ offset: true }),
+  notes: z.string().trim().max(1000).optional(),
+});
+export type CreateAppointmentInput = z.infer<typeof CreateAppointmentInput>;
+
+export const UpdateAppointmentInput = z
+  .object({
+    doctor: z.string().trim().min(1, "Write who the appointment is with").max(100),
+    purpose: z.string().trim().max(120).nullable(),
+    place: z.string().trim().max(160).nullable(),
+    startsAt: z.string().datetime({ offset: true }),
+    notes: z.string().trim().max(1000).nullable(),
+  })
+  .partial();
+export type UpdateAppointmentInput = z.infer<typeof UpdateAppointmentInput>;
+
+export type AppointmentDto = {
+  id: string;
+  memberId: string;
+  memberName: string;
+  doctor: string;
+  purpose: string | null;
+  place: string | null;
+  startsAt: string;
+  /** YYYY-MM-DD of startsAt in the member's timezone. */
+  date: string;
+  /** Questions to ask before the visit, what the doctor said after it. */
+  notes: string | null;
+};
+
 // ---- overview (caregiver home: today across everyone) ----
 export type Severity = "red" | "amber" | "green";
 
-export type AlertKind = "MISSED_DOSE" | "REFILL_LOW" | "VACCINE_DUE" | "VACCINE_OVERDUE" | "LAB_FLAG";
+export type AlertKind = "MISSED_DOSE" | "REFILL_LOW" | "VACCINE_DUE" | "VACCINE_OVERDUE" | "LAB_FLAG" | "READING";
 
 export type AlertDto = {
   id: string;
@@ -207,7 +319,7 @@ export type AlertDto = {
   memberName: string;
   title: string;
   detail: string;
-  /** id of the dose, medication, vaccination or report the alert is about */
+  /** id of the dose, medication, vaccination or report the alert is about; for READING, its kind (BP or SUGAR) */
   targetId: string;
 };
 
@@ -238,6 +350,8 @@ export type OverviewDto = {
   doses: OverviewDoseDto[];
   alerts: AlertDto[];
   stock: StockDto[];
+  /** Appointments from a week before `date` to three weeks after, for the day view and the date strip. */
+  appointments: AppointmentDto[];
 };
 
 // ---- lab reports ----

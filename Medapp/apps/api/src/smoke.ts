@@ -116,6 +116,45 @@ assert.ok(month.body.days.some((d: { taken: number }) => d.taken === 2), "today'
 const strangerMonth = await call(`/members/${second.body.id}/adherence`, undefined, reg3.body.accessToken);
 assert.equal(strangerMonth.status, 403, "member can't see another profile's month");
 
+// Readings: written down by the family or the person, flagged against the usual range.
+const bpHigh = await call(`/members/${member.body.id}/readings`, { kind: "BP", systolic: 152, diastolic: 96, pulse: 80 }, token);
+assert.equal(bpHigh.status, 201, "add a blood pressure reading");
+assert.equal(bpHigh.body.flag, "HIGH", "152/96 is high");
+const swapped = await call(`/members/${member.body.id}/readings`, { kind: "BP", systolic: 80, diastolic: 120 }, token);
+assert.equal(swapped.status, 400, "top number must be the bigger one");
+const ownSugar = await call(`/members/${member.body.id}/readings`, { kind: "SUGAR", sugar: 118, context: "FASTING" }, reg3.body.accessToken);
+assert.equal(ownSugar.status, 201, "member writes down their own sugar");
+assert.equal(ownSugar.body.recordedBy, null, "a reading the person wrote names nobody");
+const othersReading = await call(`/members/${second.body.id}/readings`, { kind: "SUGAR", sugar: 118, context: "FASTING" }, reg3.body.accessToken);
+assert.equal(othersReading.status, 403, "member can't write another profile's readings");
+const bpList = await call(`/members/${member.body.id}/readings?kind=BP`, undefined, token);
+assert.equal(bpList.body.length, 1, "readings filter by kind");
+const overviewAlerts = await call("/overview", undefined, token);
+assert.ok(overviewAlerts.body.alerts.some((x: { kind: string; targetId: string }) => x.kind === "READING" && x.targetId === "BP"), "a high reading is an alert");
+const delReading = await fetch(`${BASE}/readings/${bpHigh.body.id}`, { method: "DELETE", headers: { Authorization: `Bearer ${token}` } });
+assert.equal(delReading.status, 204, "delete a reading");
+
+// Appointments: caregivers add and move them; the person can see theirs.
+const soon = new Date(Date.now() + 3 * 24 * 3600_000).toISOString();
+const appt = await call(`/members/${member.body.id}/appointments`, { doctor: "Dr. Rao", purpose: "Check-up", startsAt: soon }, token);
+assert.equal(appt.status, 201, "add an appointment");
+const noDoctor = await call(`/members/${member.body.id}/appointments`, { doctor: " ", startsAt: soon }, token);
+assert.equal(noDoctor.status, 400, "an appointment needs a doctor");
+const memberAdds = await call(`/members/${member.body.id}/appointments`, { doctor: "Dr. X", startsAt: soon }, reg3.body.accessToken);
+assert.equal(memberAdds.status, 403, "member can't book appointments");
+const memberSees = await call(`/members/${member.body.id}/appointments`, undefined, reg3.body.accessToken);
+assert.equal(memberSees.body.length, 1, "member sees their own appointment");
+const moved = await fetch(`${BASE}/appointments/${appt.body.id}`, {
+  method: "PATCH",
+  headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+  body: JSON.stringify({ notes: "Bring the readings", purpose: null }),
+});
+const movedBody = await moved.json();
+assert.equal(movedBody.notes, "Bring the readings", "appointment notes saved");
+assert.equal(movedBody.purpose, null, "purpose cleared");
+const inOverview = await call("/overview", undefined, token);
+assert.ok(inOverview.body.appointments.some((x: { id: string }) => x.id === appt.body.id), "appointments reach the overview");
+
 // Password reset never reveals whether an email exists.
 const forgot = await call("/auth/forgot", { email: "nobody@test.local" });
 assert.equal(forgot.status, 200, "forgot is uniform");

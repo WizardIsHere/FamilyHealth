@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { View, Pressable, RefreshControl } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
-import { useMember, useMemberDoses, useMedications, useReports, useTrends, useVaccinations, useOverview } from "../../api/hooks";
+import { useMember, useMemberDoses, useMedications, useReports, useTrends, useVaccinations, useOverview, useAppointments } from "../../api/hooks";
 import { useSession } from "../../stores/session";
 import { useTheme } from "../../theme/useTheme";
 import { space, tiles } from "../../theme/tokens";
@@ -14,6 +14,8 @@ import { DoseRow, SeverityLine, ReportRow, scheduleLine } from "../../components
 import { TrendChart } from "../../components/TrendChart";
 import { InviteSheet } from "../../components/InviteSheet";
 import { AdherenceMonth } from "../../components/AdherenceMonth";
+import { AppointmentsSection } from "../../components/appointments";
+import { ReadingsSummary } from "../../components/readings";
 import { Screen, TopBar, SectionHead, T, Row, EmptyState, SkeletonRows, ErrorRetry, Button, IconTile, ArtDisc } from "../../ui";
 
 const SEX = { MALE: "Male", FEMALE: "Female", OTHER: "" } as const;
@@ -29,6 +31,7 @@ export default function MemberScreen() {
   const reports = useReports(memberId);
   const trends = useTrends(memberId);
   const vax = useVaccinations(memberId);
+  const appts = useAppointments(memberId);
   const summary = useOverview(todayDay()).data?.members.find((m) => m.id === memberId);
   const [invite, setInvite] = useState(false);
   const hue = useHue(memberId);
@@ -55,7 +58,7 @@ export default function MemberScreen() {
       refreshControl={
         <RefreshControl
           refreshing={doses.isRefetching || meds.isRefetching}
-          onRefresh={() => { doses.refetch(); meds.refetch(); reports.refetch(); trends.refetch(); vax.refetch(); }}
+          onRefresh={() => { doses.refetch(); meds.refetch(); reports.refetch(); trends.refetch(); vax.refetch(); appts.refetch(); }}
           tintColor={t.ink}
         />
       }
@@ -93,7 +96,7 @@ export default function MemberScreen() {
 
       <SectionHead title={relativeDay(day)} meta={doses.data?.length ? `${doses.data.filter((d) => d.status === "TAKEN").length} of ${doses.data.length} taken` : undefined} />
       <View style={{ marginTop: space(2) }}>
-        <DateStrip value={day} onChange={setDay} />
+        <DateStrip value={day} onChange={setDay} appointments={appts.data?.map((a) => a.date)} />
       </View>
       {doses.isPending ? (
         <SkeletonRows rows={2} />
@@ -148,6 +151,11 @@ export default function MemberScreen() {
           chevron={false}
         />
       ) : null}
+
+      <AppointmentsSection memberId={member.id} first={first} canEdit={canEdit} />
+
+      <SectionHead title="Readings" meta="from a home monitor" />
+      <ReadingsSummary memberId={member.id} first={first} />
 
       <SectionHead title="Lab reports" meta={reports.data?.length ? `${reports.data.length}` : undefined} />
       {reports.isPending ? (

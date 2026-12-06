@@ -3,6 +3,7 @@ import type {
   AdherenceDayDto,
   AdherenceDto,
   AlertDto,
+  AppointmentDto,
   DoseDto,
   MemberSummaryDto,
   OverviewDoseDto,
@@ -13,7 +14,9 @@ import type {
 import { prisma } from "./db.js";
 import { requireAuth, requireMemberRole } from "./middleware.js";
 import { markFields, materializeAndFlagDoses } from "./medications.js";
-import { zonedDate, zonedToUtc } from "./lib/time.js";
+import { toReadingDto } from "./readings.js";
+import { appointmentInclude, toAppointmentDto } from "./appointments.js";
+import { localDateString, zonedDate, zonedToUtc } from "./lib/time.js";
 
 export const overviewRouter = Router();
 overviewRouter.use(requireAuth);
@@ -22,15 +25,13 @@ const DEFAULT_TZ = "Asia/Kolkata";
 const REFILL_DAYS = 5;
 const VACCINE_WINDOW_DAYS = 14;
 const LAB_LOOKBACK_DAYS = 30;
+const READING_LOOKBACK_DAYS = 3;
+const READING_NAMES = { BP: "blood pressure", SUGAR: "blood sugar" } as const;
+const FLAG_WORDS = { VERY_HIGH: "very high", HIGH: "high", LOW: "low", VERY_LOW: "very low" } as const;
+const SUGAR_WHEN = { FASTING: "fasting", AFTER_MEAL: "after a meal", RANDOM: "" } as const;
 const DAY_MS = 24 * 3600 * 1000;
 
-const pad = (n: number) => String(n).padStart(2, "0");
-
-/** YYYY-MM-DD of `at` in `tz`. */
-export function localDateString(at: Date, tz: string): string {
-  const { y, m, d } = zonedDate(at, tz);
-  return `${y}-${pad(m)}-${pad(d)}`;
-}
+export { localDateString };
 
 function parseDate(s: unknown): { y: number; m: number; d: number } | null {
   if (typeof s !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return null;
@@ -287,6 +288,30 @@ overviewRouter.get("/overview", async (req, res) => {
       });
     }
 
+    // The latest reading of each kind, if it's recent and outside the usual range.
+    for (const kind of ["BP", "SUGAR"] as const) {
+      const last = await prisma.reading.findFirst({
+        where: { memberId: profile.id, kind, takenAt: { gt: new Date(now.getTime() - READING_LOOKBACK_DAYS * DAY_MS) } },
+        include: { recordedBy: { select: { name: true } } },
+        orderBy: { takenAt: "desc" },
+      });
+      if (!last) continue;
+      const r = toReadingDto(last);
+      if (r.flag === "NORMAL") continue;
+      const value = kind === "BP" ? `${r.systolic}/${r.diastolic}` : `${r.sugar} mg/dL${r.context && SUGAR_WHEN[r.context] ? ` ${SUGAR_WHEN[r.context]}` : ""}`;
+      const when = last.takenAt.toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit", timeZone: profile.timezone });
+      alerts.push({
+        id: `reading:${last.id}`,
+        kind: "READING",
+        severity: r.flag === "VERY_HIGH" || r.flag === "VERY_LOW" ? "red" : "amber",
+        memberId: profile.id,
+        memberName: profile.name,
+        title: `${profile.name}'s ${READING_NAMES[kind]} was ${FLAG_WORDS[r.flag]}`,
+        detail: `${value}, ${when}`,
+        targetId: kind,
+      });
+    }
+
     const mine = alerts.filter((a) => a.memberId === profile.id);
     const status: Severity = mine.some((a) => a.severity === "red") ? "red" : mine.length ? "amber" : "green";
     members.push({
@@ -310,8 +335,19 @@ overviewRouter.get("/overview", async (req, res) => {
     });
   }
 
+  // A week either side of the day in view, and three weeks ahead: the date strip's dots
+  // and the "coming up" list both come from this.
+  const from = zonedToUtc(day.y, day.m, day.d - 7, 0, 0, tz);
+  const appointments: AppointmentDto[] = (
+    await prisma.appointment.findMany({
+      where: { memberId: { in: visible.map((v) => v.profile.id) }, startsAt: { gte: from, lt: new Date(from.getTime() + 29 * DAY_MS) } },
+      include: appointmentInclude,
+      orderBy: { startsAt: "asc" },
+    })
+  ).map(toAppointmentDto);
+
   doses.sort((a, b) => a.dueAt.localeCompare(b.dueAt));
   alerts.sort((a, b) => (a.severity === b.severity ? 0 : a.severity === "red" ? -1 : 1));
-  const body: OverviewDto = { date, today, members, doses, alerts, stock };
+  const body: OverviewDto = { date, today, members, doses, alerts, stock, appointments };
   res.json(body);
 });

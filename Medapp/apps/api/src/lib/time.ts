@@ -52,3 +52,9 @@ export function startOfLocalDay(at: Date, timeZone: string, dayOffset = 0): Date
   const { y, m, d } = zonedDate(at, timeZone);
   return zonedToUtc(y, m, d + dayOffset, 0, 0, timeZone);
 }
+
+/** YYYY-MM-DD of `at` in `timeZone`. */
+export function localDateString(at: Date, timeZone: string): string {
+  const { y, m, d } = zonedDate(at, timeZone);
+  return `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+}

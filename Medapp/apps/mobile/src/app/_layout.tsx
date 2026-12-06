@@ -37,11 +37,14 @@ if (Platform.OS !== "web") {
  * browser's Back button) leaving the screen now ends it; on a phone, the app goes
  * straight back to Member Mode.
  */
+// Screens a person in Member Mode can open from it, and come back from.
+const MEMBER_MODE_PATHS = ["/member-mode", "/add-reading"];
+
 function MemberModeGuard() {
   const pathname = usePathname();
   const previous = useRef(pathname);
   useEffect(() => {
-    const left = previous.current === "/member-mode" && pathname !== "/member-mode";
+    const left = MEMBER_MODE_PATHS.includes(previous.current) && !MEMBER_MODE_PATHS.includes(pathname);
     previous.current = pathname;
     const { memberMode, memberModeId, setMemberMode } = useSession.getState();
     if (!left || !memberMode) return;
@@ -86,6 +89,8 @@ export default function RootLayout() {
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="add-member" options={{ presentation: "modal" }} />
           <Stack.Screen name="medication" options={{ presentation: "modal" }} />
+          <Stack.Screen name="add-reading" options={{ presentation: "modal" }} />
+          <Stack.Screen name="appointment" options={{ presentation: "modal" }} />
           <Stack.Screen name="upload-report" options={{ presentation: "modal" }} />
           <Stack.Screen name="join" options={{ presentation: "modal" }} />
           <Stack.Screen name="member-mode" options={{ gestureEnabled: false }} />

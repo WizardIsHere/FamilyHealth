@@ -54,6 +54,39 @@ async function caregiverTokensByFamily(familyIds: string[]) {
   return map;
 }
 
+/** Pushes the family's admins and caregivers, leaving out whoever caused it. */
+export async function pushToFamilyCaregivers(familyId: string, title: string, body: string, exceptUserId?: string) {
+  const caregivers = await prisma.membership.findMany({
+    where: { familyId, role: { in: ["ADMIN", "CAREGIVER"] }, userId: exceptUserId ? { not: exceptUserId } : undefined },
+    include: { user: { include: { pushTokens: true } } },
+  });
+  await sendExpoPush(caregivers.flatMap((c) => c.user?.pushTokens.map((t) => t.expoToken) ?? []), title, body);
+}
+
+const APPOINTMENT_NOTICE_MS = 24 * 3600 * 1000;
+
+// The day before an appointment, once: to the family's caregivers and to the person's
+// own login. Moving the appointment clears remindedAt, so the new time gets one too.
+export async function runAppointmentCheck() {
+  const now = new Date();
+  const where = { remindedAt: null, startsAt: { gt: now, lt: new Date(now.getTime() + APPOINTMENT_NOTICE_MS) } };
+  const due = await prisma.appointment.findMany({ where, include: { member: { select: { familyId: true, membership: { include: { user: { include: { pushTokens: true } } } } } } } });
+  if (due.length === 0) return;
+  const { count } = await prisma.appointment.updateMany({ where: { ...where, id: { in: due.map((a) => a.id) } }, data: { remindedAt: now } });
+  if (count === 0) return;
+
+  const byFamily = await caregiverTokensByFamily([...new Set(due.map((a) => a.member.familyId))]);
+  for (const a of due) {
+    const own = a.member.membership?.user?.pushTokens.map((t) => t.expoToken) ?? [];
+    const hours = Math.round((a.startsAt.getTime() - now.getTime()) / 3600_000);
+    await sendExpoPush(
+      [...(byFamily.get(a.member.familyId) ?? []), ...own],
+      hours <= 12 ? "Doctor's appointment soon" : "Doctor's appointment tomorrow",
+      "Open FamilyHealth to see who, when and where."
+    );
+  }
+}
+
 let running = false;
 // Materializes/flags doses, then pushes caregivers about newly MISSED doses. Rows are
 // claimed (notifiedAt set) BEFORE sending so overlapping runs can't double-notify.

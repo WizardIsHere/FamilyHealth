@@ -18,6 +18,8 @@ model User {
   pushTokens    PushToken[]
   passwordResets PasswordReset[]
   markedDoses   DoseLog[]
+  readings      Reading[]
+  appointments  Appointment[]
 }
 
 model RefreshToken {
@@ -100,6 +102,8 @@ model MemberProfile {
   medications  Medication[]
   labReports   LabReport[]
   vaccinations Vaccination[]
+  readings     Reading[]
+  appointments Appointment[]
 }
 
 model Medication {
@@ -250,4 +254,54 @@ model RateLimit {
   key     String   @id
   count   Int
   resetAt DateTime
+}
+
+enum ReadingKind {
+  BP
+  SUGAR
+}
+
+enum SugarContext {
+  FASTING
+  AFTER_MEAL
+  RANDOM
+}
+
+// A blood pressure or blood sugar reading, written down by the person or a caregiver.
+model Reading {
+  id           String        @id @default(cuid())
+  memberId     String
+  member       MemberProfile @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  kind         ReadingKind
+  systolic     Int?
+  diastolic    Int?
+  pulse        Int?
+  sugar        Int? // mg/dL
+  context      SugarContext?
+  takenAt      DateTime
+  note         String?
+  recordedById String?
+  recordedBy   User?         @relation(fields: [recordedById], references: [id], onDelete: SetNull)
+  selfRecorded Boolean       @default(false)
+  createdAt    DateTime      @default(now())
+
+  @@index([memberId, kind, takenAt])
+}
+
+model Appointment {
+  id          String        @id @default(cuid())
+  memberId    String
+  member      MemberProfile @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  doctor      String
+  purpose     String?
+  place       String?
+  startsAt    DateTime
+  notes       String?
+  createdById String?
+  createdBy   User?         @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  remindedAt  DateTime? // the day-before push went out
+  createdAt   DateTime      @default(now())
+
+  @@index([memberId, startsAt])
+  @@index([startsAt, remindedAt])
 }

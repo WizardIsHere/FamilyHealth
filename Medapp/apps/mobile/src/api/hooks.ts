@@ -9,6 +9,12 @@ import type {
   TrendDto,
   VaccinationDto,
   MemberProfileDto,
+  ReadingDto,
+  ReadingKind,
+  CreateReadingInput,
+  AppointmentDto,
+  CreateAppointmentInput,
+  UpdateAppointmentInput,
 } from "@familyhealth/shared";
 import { api } from "./client";
 import { useSession } from "../stores/session";
@@ -24,6 +30,8 @@ export const keys = {
   trends: (memberId: string) => ["trends", memberId] as const,
   vax: (memberId: string) => ["vaccinations", memberId] as const,
   adherence: (memberId: string, month: string) => ["adherence", memberId, month] as const,
+  readings: (memberId: string, kind: ReadingKind) => ["readings", memberId, kind] as const,
+  appointments: (memberId: string) => ["appointments", memberId] as const,
 };
 
 export function useOverview(day: string) {
@@ -195,4 +203,69 @@ export function useUpdateDose() {
 export function useInvalidateAll() {
   const qc = useQueryClient();
   return () => qc.invalidateQueries();
+}
+
+/** Blood pressure or sugar readings, newest first, for the last `days` days. */
+export function useReadings(memberId: string | undefined, kind: ReadingKind, days = 90) {
+  return useQuery({
+    queryKey: [...keys.readings(memberId ?? "", kind), days],
+    queryFn: () => api.get<ReadingDto[]>(`/members/${memberId}/readings?kind=${kind}&days=${days}`),
+    enabled: !!memberId,
+    placeholderData: (prev) => prev,
+  });
+}
+
+function refreshReadings(qc: ReturnType<typeof useQueryClient>, memberId: string) {
+  qc.invalidateQueries({ queryKey: ["readings", memberId] });
+  qc.invalidateQueries({ queryKey: ["overview"] }); // a reading out of range is an alert
+}
+
+export function useAddReading(memberId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: CreateReadingInput) =>
+      api.post<ReadingDto>(`/members/${memberId}/readings`, { ...input, self: useSession.getState().memberMode || undefined }),
+    onSuccess: () => refreshReadings(qc, memberId),
+  });
+}
+
+export function useDeleteReading(memberId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api.del(`/readings/${id}`),
+    onSuccess: () => refreshReadings(qc, memberId),
+  });
+}
+
+/** Every appointment for one person, soonest first. */
+export function useAppointments(memberId: string | undefined) {
+  return useQuery({
+    queryKey: keys.appointments(memberId ?? ""),
+    queryFn: () => api.get<AppointmentDto[]>(`/members/${memberId}/appointments`),
+    enabled: !!memberId,
+  });
+}
+
+function refreshAppointments(qc: ReturnType<typeof useQueryClient>, memberId: string) {
+  qc.invalidateQueries({ queryKey: keys.appointments(memberId) });
+  qc.invalidateQueries({ queryKey: ["overview"] });
+}
+
+export function useSaveAppointment(memberId: string, appointmentId?: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: CreateAppointmentInput | UpdateAppointmentInput) =>
+      appointmentId
+        ? api.patch<AppointmentDto>(`/appointments/${appointmentId}`, input)
+        : api.post<AppointmentDto>(`/members/${memberId}/appointments`, input),
+    onSuccess: () => refreshAppointments(qc, memberId),
+  });
+}
+
+export function useDeleteAppointment(memberId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api.del(`/appointments/${id}`),
+    onSuccess: () => refreshAppointments(qc, memberId),
+  });
 }

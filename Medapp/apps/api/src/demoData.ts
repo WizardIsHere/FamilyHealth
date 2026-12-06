@@ -174,6 +174,45 @@ export async function seedDemo() {
     ],
   });
 
+  // Readings. Appa checks his blood pressure most mornings in Member Mode and it has come
+  // down over the month, until a wedding dinner last night. Priya checks Amma's sugar.
+  const at = (back: number, h: number, min: number) => zonedToUtc(today.y, today.m, today.d - back, h, min, TZ);
+  const wobble = (i: number, k: number) => ((i * 37 + k * 11) % 9) - 4;
+  const readings = [];
+  for (let back = 30; back >= 2; back--) {
+    if (back % 6 === 4) continue; // forgot that day
+    readings.push({
+      memberId: appa.id, kind: "BP" as const, takenAt: at(back, 7, 40 + (back % 4) * 3),
+      systolic: Math.round(150 - (30 - back) * 0.5 + wobble(back, 1)),
+      diastolic: Math.round(93 - (30 - back) * 0.3 + wobble(back, 2) / 2),
+      pulse: 70 + wobble(back, 3), recordedById: user.id, selfRecorded: true,
+    });
+  }
+  readings.push(
+    { memberId: appa.id, kind: "BP" as const, takenAt: at(1, 21, 10), systolic: 148, diastolic: 94, pulse: 78, recordedById: user.id, selfRecorded: true, note: "After the wedding dinner. Will check again in the morning" },
+  );
+  if (at(0, 7, 45) < now)
+    readings.push({ memberId: appa.id, kind: "BP" as const, takenAt: at(0, 7, 45), systolic: 142, diastolic: 90, pulse: 74, recordedById: user.id, selfRecorded: true });
+  for (let back = 30; back >= 0; back--) {
+    if (back % 2 === 0 && at(back, 7, 5) < now)
+      readings.push({ memberId: amma.id, kind: "SUGAR" as const, context: "FASTING" as const, takenAt: at(back, 7, 5), sugar: back < 4 ? 121 + back : 128 + wobble(back, 4) * 2, recordedById: user.id });
+    if (back % 7 === 3)
+      readings.push({ memberId: amma.id, kind: "SUGAR" as const, context: "AFTER_MEAL" as const, takenAt: at(back, 14, 30), sugar: 168 + wobble(back, 5) * 4, recordedById: user.id, note: back === 24 ? "Had payasam at lunch" : null });
+  }
+  await prisma.reading.createMany({ data: readings });
+
+  // Appointments: Appa's last visit with what the doctor said, the follow-up this week,
+  // Amma's diabetes check, and Aarav at the children's clinic this evening.
+  const appt = (memberId: string, back: number, h: number, min: number, doctor: string, purpose: string, place: string, notes: string | null) =>
+    ({ memberId, startsAt: at(back, h, min), doctor, purpose, place, notes, createdById: user.id });
+  await prisma.appointment.createMany({
+    data: [
+      appt(appa.id, 24, 11, 0, "Dr. Meera Rao", "Blood pressure check", "Rao Family Clinic, Jayanagar", "Keep Telmisartan at 40 mg. Check BP every morning and bring the readings. Walk 30 minutes a day, less salt."),
+      appt(appa.id, -3, 10, 30, "Dr. Meera Rao", "Blood pressure review", "Rao Family Clinic, Jayanagar", "Show the morning readings. Ask about the high one after the wedding."),
+      appt(amma.id, -9, 17, 0, "Dr. Suresh Iyengar", "Diabetes follow-up", "Iyengar Diabetes Centre, Basavanagudi", "Take the HbA1c report. Ask whether Metformin needs changing."),
+      appt(aarav.id, 0, 17, 30, "Dr. Kavya Nair", "Cough for a week", "Nair Children's Clinic, Indiranagar", null),
+    ],
+  });
 }
 
 /** Public demo only: wipe every account and family, then lay the demo out again. */

@@ -44,7 +44,7 @@ Two Vercel projects from this repo, both with "Include files outside the root di
 On Vercel the in-process timers are off. Scheduled work runs through two protected routes:
 
 - `/cron/daily`: vaccine reminders and housekeeping, plus the demo reset with `DEMO_MODE=1`. Vercel Cron calls it once a day (the free plan's limit).
-- `/cron/frequent`: missed-dose and refill alerts, and retries of reports stuck mid-analysis. It needs a call **every 5 minutes**. `.github/workflows/scheduler.yml` does this for free once you run `gh secret set CRON_SECRET` and `gh variable set SCHEDULER_URL --body https://<api>`; any other scheduler, or Vercel Cron on a paid plan, works too. Leave it off for a demo on Neon's free tier: a call every 5 minutes keeps the database awake all month.
+- `/cron/frequent`: missed-dose alerts, the day-before appointment reminder, and retries of reports stuck mid-analysis. It needs a call **every 5 minutes**. `.github/workflows/scheduler.yml` does this for free once you run `gh secret set CRON_SECRET` and `gh variable set SCHEDULER_URL --body https://<api>`; any other scheduler, or Vercel Cron on a paid plan, works too. Leave it off for a demo on Neon's free tier: a call every 5 minutes keeps the database awake all month.
 
 Dose-time reminders don't need the server: the app schedules them as local notifications on the phone in Member Mode (or a member signed in with their own account), for the next three days.
 
@@ -54,7 +54,7 @@ Seed a fresh database by calling the daily job once: `curl -H "Authorization: Be
 
 ```sh
 npm run typecheck -w apps/api
-npm run test:unit -w apps/api    # pure logic: flags, timezones, rate limiter, file sniffing
-npm test -w apps/mobile          # dates, avatars, dose wording, reminders, late-dose times, month view, day summary
+npm run test:unit -w apps/api    # pure logic: flags, reading ranges, timezones, rate limiter, file sniffing
+npm test -w apps/mobile          # dates, avatars, dose wording, reminders, late-dose times, month view, day summary, readings
 npm test -w apps/api             # end-to-end smoke (needs API + DB running)
 ```
