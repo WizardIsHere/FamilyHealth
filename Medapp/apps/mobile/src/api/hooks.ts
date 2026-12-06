@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import type {
+  AdherenceDto,
   OverviewDto,
   FamilyDto,
   DoseDto,
@@ -22,6 +23,7 @@ export const keys = {
   report: (id: string) => ["report", id] as const,
   trends: (memberId: string) => ["trends", memberId] as const,
   vax: (memberId: string) => ["vaccinations", memberId] as const,
+  adherence: (memberId: string, month: string) => ["adherence", memberId, month] as const,
 };
 
 export function useOverview(day: string) {
@@ -94,7 +96,27 @@ export function useVaccinations(memberId?: string) {
   return useQuery({ queryKey: keys.vax(memberId ?? ""), queryFn: () => api.get<VaccinationDto[]>(`/members/${memberId}/vaccinations`), enabled: !!memberId });
 }
 
+/** A month of one person's doses, counted per day. month is "YYYY-MM". */
+export function useAdherence(memberId: string | undefined, month: string) {
+  return useQuery({
+    queryKey: keys.adherence(memberId ?? "", month),
+    queryFn: () => api.get<AdherenceDto>(`/members/${memberId}/adherence?month=${month}`),
+    enabled: !!memberId,
+    placeholderData: (prev) => prev,
+  });
+}
+
 export type DoseAction = "take" | "skip" | "undo";
+
+type DoseActionVars = { id: string; action: DoseAction; takenAt?: string; note?: string };
+
+/** Everything that shows doses, refetched after one changes. */
+function refreshDoses(qc: ReturnType<typeof useQueryClient>) {
+  qc.invalidateQueries({ queryKey: ["overview"] });
+  qc.invalidateQueries({ queryKey: ["doses"] });
+  qc.invalidateQueries({ queryKey: ["medications"] });
+  qc.invalidateQueries({ queryKey: ["adherence"] });
+}
 
 // The request in flight for each dose, so an Undo is sent only after the tap it reverses.
 const inflight = new Map<string, Promise<unknown>>();
@@ -122,9 +144,11 @@ function cachedDoseName(qc: ReturnType<typeof useQueryClient>, id: string) {
 export function useDoseAction() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async ({ id, action }: { id: string; action: DoseAction }) => {
+    mutationFn: async ({ id, action, takenAt, note }: DoseActionVars) => {
       if (action === "undo") await inflight.get(id)?.catch(() => {});
-      const request = api.post(`/doses/${id}/${action}`);
+      // In Member Mode the person is marking their own dose, whoever's account the phone uses.
+      const body = action === "undo" ? undefined : { takenAt, note: note || undefined, self: useSession.getState().memberMode || undefined };
+      const request = api.post(`/doses/${id}/${action}`, body);
       inflight.set(id, request);
       try {
         return await request;
@@ -132,9 +156,10 @@ export function useDoseAction() {
         if (inflight.get(id) === request) inflight.delete(id);
       }
     },
-    onMutate: async ({ id, action }) => {
+    onMutate: async ({ id, action, takenAt: at, note }) => {
       const status = NEXT_STATUS[action];
-      const takenAt = action === "take" ? new Date().toISOString() : null;
+      const takenAt = action === "take" ? (at ?? new Date().toISOString()) : null;
+      const marks = action === "undo" ? { markedBy: null, note: null } : note ? { note } : {};
       await qc.cancelQueries({ queryKey: ["overview"] });
       await qc.cancelQueries({ queryKey: ["doses"] });
       const snapshots = [
@@ -145,20 +170,25 @@ export function useDoseAction() {
         useUndo.getState().show(id, `${cachedDoseName(qc, id)} marked as ${action === "take" ? "taken" : "skipped"}`);
       }
       qc.setQueriesData<OverviewDto>({ queryKey: ["overview"] }, (old) =>
-        old ? { ...old, doses: old.doses.map((d) => (d.id === id ? { ...d, status, takenAt } : d)) } : old
+        old ? { ...old, doses: old.doses.map((d) => (d.id === id ? { ...d, status, takenAt, ...marks } : d)) } : old
       );
-      qc.setQueriesData<DoseDto[]>({ queryKey: ["doses"] }, (old) => old?.map((d) => (d.id === id ? { ...d, status, takenAt } : d)));
+      qc.setQueriesData<DoseDto[]>({ queryKey: ["doses"] }, (old) => old?.map((d) => (d.id === id ? { ...d, status, takenAt, ...marks } : d)));
       return { snapshots };
     },
     onError: (_e, { id }, ctx) => {
       ctx?.snapshots.forEach(([key, data]) => qc.setQueryData(key, data));
       useUndo.getState().clear(id);
     },
-    onSettled: () => {
-      qc.invalidateQueries({ queryKey: ["overview"] });
-      qc.invalidateQueries({ queryKey: ["doses"] });
-      qc.invalidateQueries({ queryKey: ["medications"] });
-    },
+    onSettled: () => refreshDoses(qc),
+  });
+}
+
+/** Corrects a dose already marked: when it was taken, or its note (null clears it). */
+export function useUpdateDose() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, ...body }: { id: string; takenAt?: string; note?: string | null }) => api.patch<DoseDto>(`/doses/${id}`, body),
+    onSettled: () => refreshDoses(qc),
   });
 }
 

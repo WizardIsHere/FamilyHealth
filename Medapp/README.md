@@ -55,6 +55,6 @@ Seed a fresh database by calling the daily job once: `curl -H "Authorization: Be
 ```sh
 npm run typecheck -w apps/api
 npm run test:unit -w apps/api    # pure logic: flags, timezones, rate limiter, file sniffing
-npm test -w apps/mobile          # dates, avatars, dose wording, reminder planning
+npm test -w apps/mobile          # dates, avatars, dose wording, reminders, late-dose times, month view, day summary
 npm test -w apps/api             # end-to-end smoke (needs API + DB running)
 ```

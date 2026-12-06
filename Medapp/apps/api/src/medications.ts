@@ -3,7 +3,7 @@ import { CreateMedicationInput } from "@familyhealth/shared";
 import type { DoseDto, MedicationDto } from "@familyhealth/shared";
 import { prisma } from "./db.js";
 import { requireAuth, requireMemberRole, checkMemberAccess } from "./middleware.js";
-import { UpdateMedicationInput } from "@familyhealth/shared";
+import { DoseActionInput, UpdateDoseInput, UpdateMedicationInput } from "@familyhealth/shared";
 import { startOfLocalDay, zonedDate, zonedToUtc } from "./lib/time.js";
 
 export const medicationsRouter = Router();
@@ -11,6 +11,22 @@ medicationsRouter.use(requireAuth);
 
 // A dose is "late" (auto-flagged MISSED) once it's this far past due.
 export const MISSED_GRACE_MS = 60 * 60 * 1000;
+// A dose marked taken late can be dated back to at most this long before it was due.
+const EARLY_LIMIT_MS = 12 * 60 * 60 * 1000;
+
+/** Who marked a dose and its note, as the app shows them. */
+export function markFields(l: { selfMarked: boolean; note: string | null; markedBy: { name: string } | null }) {
+  return { markedBy: l.selfMarked || !l.markedBy ? null : l.markedBy.name.split(" ")[0], note: l.note };
+}
+
+/** A takenAt from the app must lie between a while before the dose was due and now. */
+function checkTakenAt(takenAt: Date, dueAt: Date): string | null {
+  if (takenAt.getTime() > Date.now() + 2 * 60 * 1000) return "That time hasn't come yet";
+  if (takenAt.getTime() < dueAt.getTime() - EARLY_LIMIT_MS) return "That is long before this dose was due";
+  return null;
+}
+
+const doseInclude = { schedule: { include: { medication: true } }, markedBy: { select: { name: true } } } as const;
 
 // Materializes DoseLog rows for the next 48h (today + tomorrow in the member's own
 // timezone) from their active schedules and flags stale PENDING rows as MISSED.
@@ -177,7 +193,7 @@ medicationsRouter.get(
     const endOfDay = startOfLocalDay(new Date(), member.timezone, 1);
     const doses = await prisma.doseLog.findMany({
       where: { schedule: { medication: { memberId } }, dueAt: { gte: startOfDay, lt: endOfDay } },
-      include: { schedule: { include: { medication: true } } },
+      include: doseInclude,
       orderBy: { dueAt: "asc" },
     });
     res.json(doses.map(toDoseDto));
@@ -210,7 +226,7 @@ medicationsRouter.post("/doses/:id/undo", async (req, res) => {
     // Only if nobody changed it since we read it, so a double tap can't return tablets twice.
     const { count } = await tx.doseLog.updateMany({
       where: { id: dose.id, status: dose.status },
-      data: { status: "PENDING", takenAt: null },
+      data: { status: "PENDING", takenAt: null, markedById: null, selfMarked: false, note: null },
     });
     if (count === 0 || dose.status !== "TAKEN") return;
     await tx.refill.updateMany({
@@ -222,7 +238,36 @@ medicationsRouter.post("/doses/:id/undo", async (req, res) => {
   res.status(204).end();
 });
 
+// Corrects a dose already marked: the time it was really taken, or its note.
+medicationsRouter.patch("/doses/:id", async (req, res) => {
+  const input = UpdateDoseInput.safeParse(req.body ?? {});
+  if (!input.success) return res.status(400).json({ error: input.error.issues[0].message });
+  const dose = await prisma.doseLog.findUnique({ where: { id: String(req.params.id) }, include: doseInclude });
+  if (!dose) return res.status(404).json({ error: "Dose not found" });
+  const access = await checkMemberAccess(req.userId, dose.schedule.medication.memberId, ["ADMIN", "CAREGIVER", "MEMBER"]);
+  if (!access.ok) return res.status(access.status).json({ error: access.error });
+
+  let takenAt: Date | undefined;
+  if (input.data.takenAt) {
+    if (dose.status !== "TAKEN") return res.status(400).json({ error: "Only a dose marked taken has a time to change" });
+    takenAt = new Date(input.data.takenAt);
+    const problem = checkTakenAt(takenAt, dose.dueAt);
+    if (problem) return res.status(400).json({ error: problem });
+  }
+  const updated = await prisma.doseLog.update({
+    where: { id: dose.id },
+    data: {
+      ...(takenAt ? { takenAt } : {}),
+      ...(input.data.note !== undefined ? { note: input.data.note || null } : {}),
+    },
+    include: doseInclude,
+  });
+  res.json(toDoseDto(updated));
+});
+
 async function handleDoseAction(req: Request, res: Response, status: "TAKEN" | "SKIPPED", decrementRefill: boolean) {
+  const input = DoseActionInput.safeParse(req.body ?? {});
+  if (!input.success) return res.status(400).json({ error: input.error.issues[0].message });
   const dose = await prisma.doseLog.findUnique({
     where: { id: String(req.params.id) },
     include: { schedule: { include: { medication: true } } },
@@ -231,11 +276,23 @@ async function handleDoseAction(req: Request, res: Response, status: "TAKEN" | "
   const access = await checkMemberAccess(req.userId, dose.schedule.medication.memberId, ["ADMIN", "CAREGIVER", "MEMBER"]);
   if (!access.ok) return res.status(access.status).json({ error: access.error });
 
+  const takenAt = status === "TAKEN" ? (input.data.takenAt ? new Date(input.data.takenAt) : new Date()) : null;
+  if (takenAt && input.data.takenAt) {
+    const problem = checkTakenAt(takenAt, dose.dueAt);
+    if (problem) return res.status(400).json({ error: problem });
+  }
+
   await prisma.$transaction(async (tx) => {
     // Idempotent: a dose already TAKEN is never re-applied (no double refill decrement).
     const { count } = await tx.doseLog.updateMany({
       where: { id: dose.id, status: status === "TAKEN" ? { not: "TAKEN" } : { in: ["PENDING", "MISSED"] } },
-      data: { status, takenAt: status === "TAKEN" ? new Date() : null },
+      data: {
+        status,
+        takenAt,
+        markedById: req.userId,
+        selfMarked: input.data.self === true || access.role === "MEMBER",
+        ...(input.data.note ? { note: input.data.note } : {}),
+      },
     });
     if (count === 0 || !decrementRefill) return;
     const refill = await tx.refill.findUnique({ where: { medicationId: dose.schedule.medicationId } });
@@ -285,7 +342,10 @@ type DoseRow = {
   dueAt: Date;
   takenAt: Date | null;
   status: "PENDING" | "TAKEN" | "MISSED" | "SKIPPED";
-  schedule: { medicationId: string; medication: { name: string; strength: string | null; form: string | null; instructions: string | null } };
+  selfMarked: boolean;
+  note: string | null;
+  markedBy: { name: string } | null;
+  schedule: { medicationId: string; quantity: number; medication: { name: string; strength: string | null; form: string | null; instructions: string | null } };
 };
 
 function toDoseDto(d: DoseRow): DoseDto {
@@ -299,5 +359,7 @@ function toDoseDto(d: DoseRow): DoseDto {
     dueAt: d.dueAt.toISOString(),
     status: d.status,
     takenAt: d.takenAt?.toISOString() ?? null,
+    quantity: d.schedule.quantity,
+    ...markFields(d),
   };
 }

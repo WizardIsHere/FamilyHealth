@@ -6,10 +6,12 @@ import { useTheme } from "../theme/useTheme";
 import { space } from "../theme/tokens";
 import { clock, dayParts, hhmmLabel, MONTHS_SHORT, WEEKDAYS_SHORT } from "../lib/dates";
 import { Icon, type IconName } from "./Icon";
-import { T, StatusWord, PenRing, TakeButton, Sheet, Button, ArtDisc, type DoseState } from "../ui";
+import { T, StatusWord, PenRing, TakeButton, Sheet, Button, ArtDisc, Field, InlineError, type DoseState } from "../ui";
 import { MemberAvatar, useHue } from "./MemberAvatar";
 import { Art, formArt } from "./Art";
-import { useDoseAction } from "../api/hooks";
+import { useDoseAction, useUpdateDose } from "../api/hooks";
+import { TimeSheet } from "./calendar";
+import { hhmmOf, takenAtFor } from "../lib/doseTime";
 import { amountText } from "../lib/doseWords";
 
 const DUE_WINDOW_MS = 60 * 60 * 1000;
@@ -18,6 +20,17 @@ export function doseState(dose: DoseDto, now = Date.now()): DoseState {
   if (dose.planned) return "PLANNED";
   if (dose.status !== "PENDING") return dose.status;
   return new Date(dose.dueAt).getTime() - now <= DUE_WINDOW_MS ? "PENDING" : "UPCOMING";
+}
+
+/** "taken at 8:10 AM by Priya", "skipped by Priya", or null for a dose not marked yet. */
+export function markedLine(dose: DoseDto): string | null {
+  const by = dose.markedBy ? ` by ${dose.markedBy}` : "";
+  if (dose.status === "TAKEN" && dose.takenAt) {
+    const c = clock(dose.takenAt);
+    return `taken at ${c.time} ${c.meridiem}${by}`;
+  }
+  if (dose.status === "SKIPPED") return `skipped${by}`;
+  return null;
 }
 
 /** One calendar entry: time column, who (or the medicine's picture), the medicine in blue ink, and its state. */
@@ -31,7 +44,9 @@ export function DoseRow({ dose, who, memberId }: { dose: DoseDto; who?: string; 
   const busy = act.isPending && act.variables?.id === dose.id;
   const name = `${dose.medicationName}${dose.strength ? ` ${dose.strength}` : ""}`;
   const extras = [state === "PENDING" ? "due now" : null, dose.quantity && dose.quantity > 1 ? amountText(dose.quantity, dose.form) : null].filter(Boolean);
-  const detail = extras.length ? extras.join(", ") : dose.takenAt ? `taken at ${clock(dose.takenAt).time} ${clock(dose.takenAt).meridiem}` : null;
+  const marked = markedLine(dose);
+  const base = marked ?? (extras.length ? extras.join(", ") : null);
+  const detail = base && dose.note ? `${base}, \u201c${dose.note}\u201d` : base ?? (dose.note ? `\u201c${dose.note}\u201d` : null);
 
   return (
     <>
@@ -41,7 +56,7 @@ export function DoseRow({ dose, who, memberId }: { dose: DoseDto; who?: string; 
           onPress={() => setOpen(true)}
           disabled={dose.planned}
           accessibilityRole="button"
-          accessibilityLabel={`${time} ${meridiem}, ${name}${who ? ` for ${who}` : ""}, ${state.toLowerCase()}`}
+          accessibilityLabel={[`${time} ${meridiem}, ${name}${who ? ` for ${who}` : ""}, ${state.toLowerCase()}`, marked, dose.note ? `note: ${dose.note}` : null].filter(Boolean).join(", ")}
           style={({ pressed }) => ({ flex: 1, alignSelf: "stretch", flexDirection: "row", alignItems: "center", opacity: pressed ? 0.6 : 1 })}
         >
           <View style={{ width: 64 * Math.min(fontScale, 1.3), alignSelf: "stretch", flexDirection: "row", alignItems: "center", borderRightWidth: 1, borderColor: t.rule }}>
@@ -58,7 +73,7 @@ export function DoseRow({ dose, who, memberId }: { dose: DoseDto; who?: string; 
               <T v="entry" numberOfLines={2} color={state === "SKIPPED" ? t.inkMuted : undefined} style={state === "SKIPPED" ? { textDecorationLine: "line-through" } : null}>
                 {name}
               </T>
-              <T v="small" muted numberOfLines={1}>
+              <T v="small" muted numberOfLines={2}>
                 {who ? <Text style={{ color: hue.ink, fontFamily: font.semibold }}>{who}</Text> : null}
                 {who && detail ? ", " : null}
                 {detail ? (who ? detail : detail.charAt(0).toUpperCase() + detail.slice(1)) : who ? null : " "}
@@ -79,53 +94,137 @@ export function DoseRow({ dose, who, memberId }: { dose: DoseDto; who?: string; 
         </View>
       </View>
 
-      <Sheet visible={open} onClose={() => setOpen(false)} title={who ? `${who}'s dose` : "Dose"}>
-        <View style={{ marginTop: space(4) }}>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: space(3) }}>
-            <Art name={formArt(dose.form)} size={52} />
-            <View style={{ flex: 1 }}>
-              <T v="caption" muted>{`${time} ${meridiem}`}</T>
-              <T v="title" color={t.blue} style={{ marginTop: space(1) }}>{name}</T>
-            </View>
-          </View>
-          <View style={{ marginTop: space(3) }}>
-            <StatusWord state={state} />
-          </View>
-          {state === "MISSED" ? (
-            <T v="small" muted style={{ marginTop: space(3) }}>
-              This dose was not marked within an hour. If it was taken late, mark it taken so the refill count stays right.
-            </T>
-          ) : null}
-        </View>
-        {dose.status !== "TAKEN" && !dose.planned ? (
-          <Button
-            label={state === "MISSED" ? "Mark taken late" : "Mark as taken"}
-            icon="check"
-            loading={busy && act.variables?.action === "take"}
-            onPress={() => act.mutate({ id: dose.id, action: "take" }, { onSuccess: () => setOpen(false) })}
-          />
-        ) : null}
-        {dose.status === "PENDING" || dose.status === "MISSED" ? (
-          <Button
-            label="Skip this dose"
-            variant="secondary"
-            icon="skip"
-            loading={busy && act.variables?.action === "skip"}
-            onPress={() => act.mutate({ id: dose.id, action: "skip" }, { onSuccess: () => setOpen(false) })}
-          />
-        ) : null}
-        {memberId ? (
-          <Button
-            label={who ? `Open ${who}'s medicines` : "Open medicines"}
-            variant="quiet"
-            onPress={() => {
-              setOpen(false);
-              router.push({ pathname: "/member/[memberId]", params: { memberId } });
-            }}
-          />
-        ) : null}
-      </Sheet>
+      {open ? <DoseSheet dose={dose} who={who} memberId={memberId} onClose={() => setOpen(false)} /> : null}
     </>
+  );
+}
+
+/**
+ * Everything about one dose: mark it taken now or at the time it really was, skip it,
+ * leave a note for the rest of the family, or correct a dose already marked.
+ */
+function DoseSheet({ dose, who, memberId, onClose }: { dose: DoseDto; who?: string; memberId?: string; onClose: () => void }) {
+  const { t } = useTheme();
+  const act = useDoseAction();
+  const update = useUpdateDose();
+  const [note, setNote] = useState(dose.note ?? "");
+  const [picking, setPicking] = useState(false);
+  const [error, setError] = useState<string>();
+  const state = doseState(dose);
+  const { time, meridiem } = clock(dose.dueAt);
+  const name = `${dose.medicationName}${dose.strength ? ` ${dose.strength}` : ""}`;
+  const marked = markedLine(dose);
+  const isMarked = dose.status === "TAKEN" || dose.status === "SKIPPED";
+  const canTake = !dose.planned && dose.status !== "TAKEN";
+  const cleanNote = note.trim();
+  const noteChanged = cleanNote !== (dose.note ?? "");
+  const fail = (e: Error) => setError(e.message);
+
+  const take = (takenAt?: string) => {
+    setError(undefined);
+    act.mutate({ id: dose.id, action: "take", takenAt, note: cleanNote || undefined }, { onSuccess: onClose, onError: fail });
+  };
+  const pickTime = (hhmm: string) => {
+    setPicking(false);
+    // Always counted from the due time, so a 9 PM dose can be moved to 12:15 AM and back.
+    const at = takenAtFor(dose.dueAt, hhmm);
+    if (!at) return setError("That time hasn't come yet. Pick a time that has passed.");
+    if (dose.status === "TAKEN") {
+      setError(undefined);
+      update.mutate({ id: dose.id, takenAt: at.toISOString() }, { onSuccess: onClose, onError: fail });
+    } else take(at.toISOString());
+  };
+
+  return (
+    <Sheet visible onClose={onClose} title={who ? `${who}'s dose` : "Dose"}>
+      <View style={{ marginTop: space(4) }}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: space(3) }}>
+          <Art name={formArt(dose.form)} size={52} />
+          <View style={{ flex: 1 }}>
+            <T v="caption" muted>{`${time} ${meridiem}`}</T>
+            <T v="title" color={t.blue} style={{ marginTop: space(1) }}>{name}</T>
+          </View>
+        </View>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: space(2), marginTop: space(3) }}>
+          <StatusWord state={state} />
+          {marked ? <T v="small" muted style={{ flex: 1 }}>{marked.charAt(0).toUpperCase() + marked.slice(1)}</T> : null}
+        </View>
+        {state === "MISSED" ? (
+          <T v="small" muted style={{ marginTop: space(3) }}>
+            This dose was not marked within an hour. If it was taken late, mark the time it was taken so the refill count stays right.
+          </T>
+        ) : null}
+      </View>
+
+      {!dose.planned ? (
+        <Field
+          label="Note for the family"
+          value={note}
+          onChangeText={setNote}
+          placeholder="For example: gave it after lunch"
+          maxLength={200}
+          hint={isMarked ? undefined : "Saved with the dose when you mark it."}
+        />
+      ) : null}
+      <InlineError text={error} />
+
+      {canTake ? (
+        <Button
+          label={state === "MISSED" ? "Mark taken late" : "Mark as taken now"}
+          icon="check"
+          loading={act.isPending && act.variables?.action === "take" && !act.variables.takenAt}
+          onPress={() => take()}
+        />
+      ) : null}
+      {canTake && (state === "PENDING" || state === "MISSED") ? (
+        <Button label="Taken at another time" variant="secondary" icon="clock" loading={act.isPending && !!act.variables?.takenAt} onPress={() => setPicking(true)} />
+      ) : null}
+      {dose.status === "TAKEN" ? (
+        <Button label="Change the time taken" variant="secondary" icon="clock" loading={update.isPending && !!update.variables?.takenAt} onPress={() => setPicking(true)} />
+      ) : null}
+      {isMarked && noteChanged ? (
+        <Button
+          label={cleanNote ? "Save note" : "Remove note"}
+          variant="secondary"
+          icon="note"
+          loading={update.isPending && update.variables?.note !== undefined}
+          onPress={() => {
+            setError(undefined);
+            update.mutate({ id: dose.id, note: cleanNote || null }, { onSuccess: onClose, onError: fail });
+          }}
+        />
+      ) : null}
+      {dose.status === "PENDING" || dose.status === "MISSED" ? (
+        <Button
+          label="Skip this dose"
+          variant="secondary"
+          icon="skip"
+          loading={act.isPending && act.variables?.action === "skip"}
+          onPress={() => {
+            setError(undefined);
+            act.mutate({ id: dose.id, action: "skip", note: cleanNote || undefined }, { onSuccess: onClose, onError: fail });
+          }}
+        />
+      ) : null}
+      {memberId ? (
+        <Button
+          label={who ? `Open ${who}'s medicines` : "Open medicines"}
+          variant="quiet"
+          onPress={() => {
+            onClose();
+            router.push({ pathname: "/member/[memberId]", params: { memberId } });
+          }}
+        />
+      ) : null}
+
+      <TimeSheet
+        visible={picking}
+        title={dose.status === "TAKEN" ? "When was it taken?" : "Taken at"}
+        value={hhmmOf(dose.status === "TAKEN" && dose.takenAt ? dose.takenAt : dose.dueAt)}
+        onChange={pickTime}
+        onClose={() => setPicking(false)}
+      />
+    </Sheet>
   );
 }
 

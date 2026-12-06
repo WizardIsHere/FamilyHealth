@@ -17,6 +17,7 @@ model User {
   refreshTokens RefreshToken[]
   pushTokens    PushToken[]
   passwordResets PasswordReset[]
+  markedDoses   DoseLog[]
 }
 
 model RefreshToken {
@@ -141,6 +142,12 @@ model DoseLog {
   takenAt    DateTime?
   status     DoseStatus   @default(PENDING)
   notifiedAt DateTime?
+  // Who marked it taken or skipped. selfMarked: the person themselves (Member Mode, or
+  // their own login), so a caregiver's account running Member Mode isn't named.
+  markedById String?
+  markedBy   User?        @relation(fields: [markedById], references: [id], onDelete: SetNull)
+  selfMarked Boolean      @default(false)
+  note       String?
 
   @@unique([scheduleId, dueAt])
 }

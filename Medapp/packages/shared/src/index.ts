@@ -152,6 +152,22 @@ export const RegisterPushTokenInput = z.object({
 });
 export type RegisterPushTokenInput = z.infer<typeof RegisterPushTokenInput>;
 
+// Taking or skipping a dose. takenAt is when it was really taken, for a dose marked late;
+// self means the person marked it themselves (Member Mode), not a caregiver.
+export const DoseActionInput = z.object({
+  takenAt: z.string().datetime({ offset: true }).optional(),
+  note: z.string().trim().max(200).optional(),
+  self: z.boolean().optional(),
+});
+export type DoseActionInput = z.infer<typeof DoseActionInput>;
+
+// Correcting a dose already marked: the time it was taken, or its note (null clears it).
+export const UpdateDoseInput = z.object({
+  takenAt: z.string().datetime({ offset: true }).optional(),
+  note: z.string().trim().max(200).nullable().optional(),
+});
+export type UpdateDoseInput = z.infer<typeof UpdateDoseInput>;
+
 export type DoseDto = {
   id: string;
   medicationId: string;
@@ -165,6 +181,17 @@ export type DoseDto = {
   quantity?: number;
   /** Projected from the schedule for a future day; not actionable yet. */
   planned?: boolean;
+  /** Name of the caregiver who marked it; null when the person marked it themselves. */
+  markedBy?: string | null;
+  note?: string | null;
+};
+
+// ---- adherence (a month of doses per person) ----
+export type AdherenceDayDto = { date: string; total: number; taken: number; missed: number; skipped: number };
+export type AdherenceDto = {
+  month: string; // YYYY-MM
+  today: string; // YYYY-MM-DD in the member's timezone
+  days: AdherenceDayDto[]; // only days that had doses, up to today
 };
 
 // ---- overview (caregiver home: today across everyone) ----

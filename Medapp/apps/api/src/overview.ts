@@ -1,5 +1,7 @@
 import { Router } from "express";
 import type {
+  AdherenceDayDto,
+  AdherenceDto,
   AlertDto,
   DoseDto,
   MemberSummaryDto,
@@ -10,7 +12,7 @@ import type {
 } from "@familyhealth/shared";
 import { prisma } from "./db.js";
 import { requireAuth, requireMemberRole } from "./middleware.js";
-import { materializeAndFlagDoses } from "./medications.js";
+import { markFields, materializeAndFlagDoses } from "./medications.js";
 import { zonedDate, zonedToUtc } from "./lib/time.js";
 
 export const overviewRouter = Router();
@@ -53,10 +55,11 @@ export async function dosesForDay(
 
   const logs = await prisma.doseLog.findMany({
     where: { schedule: { medication: { memberId } }, dueAt: { gte: start, lt: end } },
-    include: { schedule: { include: { medication: true } } },
+    include: { schedule: { include: { medication: true } }, markedBy: { select: { name: true } } },
     orderBy: { dueAt: "asc" },
   });
   const dtos: DoseDto[] = logs.map((l) => ({
+    ...markFields(l),
     id: l.id,
     medicationId: l.schedule.medicationId,
     medicationName: l.schedule.medication.name,
@@ -112,6 +115,41 @@ overviewRouter.get(
     await materializeAndFlagDoses(memberId);
     const day = parseDate(req.query.date) ?? parseDate(localDateString(new Date(), member.timezone))!;
     res.json(await dosesForDay(memberId, member.timezone, day));
+  }
+);
+
+// A month of one member's doses, counted per local day: the adherence calendar.
+overviewRouter.get(
+  "/members/:memberId/adherence",
+  requireMemberRole("ADMIN", "CAREGIVER", "MEMBER"),
+  async (req, res) => {
+    const memberId = String(req.params.memberId);
+    const member = await prisma.memberProfile.findUniqueOrThrow({ where: { id: memberId } });
+    await materializeAndFlagDoses(memberId);
+    const today = localDateString(new Date(), member.timezone);
+    const asked = typeof req.query.month === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(req.query.month) ? req.query.month : today.slice(0, 7);
+    const [y, m] = asked.split("-").map(Number);
+
+    const logs = await prisma.doseLog.findMany({
+      where: {
+        schedule: { medication: { memberId } },
+        dueAt: { gte: zonedToUtc(y, m, 1, 0, 0, member.timezone), lt: zonedToUtc(y, m + 1, 1, 0, 0, member.timezone) },
+      },
+      select: { dueAt: true, status: true },
+    });
+    const byDay = new Map<string, AdherenceDayDto>();
+    for (const l of logs) {
+      const date = localDateString(l.dueAt, member.timezone);
+      if (date > today) continue;
+      const day = byDay.get(date) ?? { date, total: 0, taken: 0, missed: 0, skipped: 0 };
+      day.total++;
+      if (l.status === "TAKEN") day.taken++;
+      else if (l.status === "MISSED") day.missed++;
+      else if (l.status === "SKIPPED") day.skipped++;
+      byDay.set(date, day);
+    }
+    const body: AdherenceDto = { month: asked, today, days: [...byDay.values()].sort((a, b) => a.date.localeCompare(b.date)) };
+    res.json(body);
   }
 );
 

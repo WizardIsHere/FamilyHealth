@@ -13,6 +13,7 @@ import { DateStrip } from "../../components/calendar";
 import { DoseRow, SeverityLine, ReportRow, scheduleLine } from "../../components/rows";
 import { TrendChart } from "../../components/TrendChart";
 import { InviteSheet } from "../../components/InviteSheet";
+import { AdherenceMonth } from "../../components/AdherenceMonth";
 import { Screen, TopBar, SectionHead, T, Row, EmptyState, SkeletonRows, ErrorRetry, Button, IconTile, ArtDisc } from "../../ui";
 
 const SEX = { MALE: "Male", FEMALE: "Female", OTHER: "" } as const;
@@ -103,6 +104,8 @@ export default function MemberScreen() {
       ) : (
         doses.data.map((d) => <DoseRow key={d.id} dose={d} />)
       )}
+
+      {activeMeds.length > 0 ? <AdherenceMonth memberId={member.id} selected={day} onSelect={setDay} /> : null}
 
       <SectionHead
         title="Medicines"

@@ -14,7 +14,8 @@ async function call(path: string, body?: unknown, token?: string) {
     },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
-  return { status: res.status, body: await res.json() };
+  const text = await res.text(); // 204s have no body
+  return { status: res.status, body: text ? JSON.parse(text) : null };
 }
 
 const reg = await call("/auth/register", { email, password: "password123", name: "Smoke Tester" });
@@ -87,6 +88,33 @@ const other = await call(`/members/${second.body.id}/medications`, undefined, re
 assert.equal(other.status, 403, "member blocked from another profile");
 const reuse = await call(`/invites/${memberInvite.body.code}/accept`, {}, reg2.body.accessToken);
 assert.equal(reuse.status, 404, "invite is single-use");
+
+// Doses: who marked each one, notes, a late time that must make sense, the month count.
+const med = await call(`/members/${member.body.id}/medications`, { name: "Metformin", strength: "500 mg", timesOfDay: ["00:00", "06:00"], pillsRemaining: 10 }, token);
+assert.equal(med.status, 201, "add medicine");
+const doses = await call(`/members/${member.body.id}/doses`, undefined, token);
+const [midnight, six] = doses.body as { id: string; dueAt: string }[];
+const byCaregiver = await call(`/doses/${midnight.id}/take`, { note: "After breakfast" }, reg2.body.accessToken);
+assert.equal(byCaregiver.status, 204, "caregiver marks a dose");
+const future = await call(`/doses/${six.id}/take`, { takenAt: new Date(Date.now() + 3600_000).toISOString() }, token);
+assert.equal(future.status, 400, "a taken time in the future is refused");
+const bySelf = await call(`/doses/${six.id}/take`, {}, reg3.body.accessToken);
+assert.equal(bySelf.status, 204, "member marks their own dose");
+const marked = (await call(`/members/${member.body.id}/doses`, undefined, token)).body as { id: string; markedBy: string | null; note: string | null }[];
+assert.equal(marked.find((d) => d.id === midnight.id)?.markedBy, "Outsider", "caregiver named");
+assert.equal(marked.find((d) => d.id === midnight.id)?.note, "After breakfast", "note kept");
+assert.equal(marked.find((d) => d.id === six.id)?.markedBy, null, "a dose the person marked names nobody");
+const renote = await fetch(`${BASE}/doses/${midnight.id}`, {
+  method: "PATCH",
+  headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+  body: JSON.stringify({ note: "After lunch" }),
+});
+assert.equal((await renote.json()).note, "After lunch", "note corrected");
+const month = await call(`/members/${member.body.id}/adherence`, undefined, token);
+assert.equal(month.status, 200, "adherence");
+assert.ok(month.body.days.some((d: { taken: number }) => d.taken === 2), "today's two doses counted");
+const strangerMonth = await call(`/members/${second.body.id}/adherence`, undefined, reg3.body.accessToken);
+assert.equal(strangerMonth.status, 403, "member can't see another profile's month");
 
 // Password reset never reveals whether an email exists.
 const forgot = await call("/auth/forgot", { email: "nobody@test.local" });

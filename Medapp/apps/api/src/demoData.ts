@@ -48,7 +48,7 @@ export async function seedVaccineSchedule() {
   return VACCINE_SCHEDULE.length;
 }
 
-/** The Iyer family: three people, four medicines, a week of history, two read reports. */
+/** The Iyer family: three people, four medicines, a month of history, two read reports. */
 export async function seedDemo() {
   await prisma.user.deleteMany({ where: { email: DEMO_EMAIL } });
   await prisma.family.deleteMany({ where: { name: "Iyer family (demo)" } });
@@ -98,10 +98,18 @@ export async function seedDemo() {
     await med(appa.id, "Atorvastatin", "10 mg", ["21:00"], 18, "At bedtime"),
   ];
 
-  // Seven days of history: mostly taken, a couple missed, today's morning partly done.
+  // A month of history: mostly taken, a few missed or skipped, today's morning partly done.
+  // Priya marks Amma's doses; Appa marks his own in Member Mode.
+  const missedOn: Record<string, number[]> = { Telmisartan: [0, 22], Atorvastatin: [3, 19], Metformin: [6, 15] };
+  const skippedOn: Record<string, number[]> = { Amlodipine: [13] };
+  const notes: Record<string, string> = {
+    "Metformin 2 20:00": "Gave it after dinner, she was asleep at 8",
+    "Amlodipine 13 08:00": "Doctor said to skip it on the day of the scan",
+  };
   const now = new Date();
   const today = zonedDate(now, TZ);
-  for (let back = 7; back >= 0; back--) {
+  const logs = [];
+  for (let back = 30; back >= 0; back--) {
     for (const m of meds) {
       const s = m.schedules[0];
       for (const time of s.timesOfDay) {
@@ -109,19 +117,24 @@ export async function seedDemo() {
         const dueAt = zonedToUtc(today.y, today.m, today.d - back, h, min, TZ);
         if (dueAt > now) continue;
         const late = now.getTime() - dueAt.getTime() > 60 * 60 * 1000;
-        const missed = (back === 0 && m.name === "Telmisartan") || (back === 3 && m.name === "Atorvastatin");
-        await prisma.doseLog.create({
-          data: {
-            scheduleId: s.id,
-            dueAt,
-            status: missed ? (late ? "MISSED" : "PENDING") : "TAKEN",
-            takenAt: missed ? null : new Date(dueAt.getTime() + 10 * 60 * 1000),
-            notifiedAt: missed ? new Date() : null,
-          },
+        // Metformin's misses are the evening dose.
+        const missed = (missedOn[m.name] ?? []).includes(back) && (m.name !== "Metformin" || time === "20:00");
+        const skipped = !missed && (skippedOn[m.name] ?? []).includes(back);
+        const marked = !missed;
+        logs.push({
+          scheduleId: s.id,
+          dueAt,
+          status: missed ? (late ? ("MISSED" as const) : ("PENDING" as const)) : skipped ? ("SKIPPED" as const) : ("TAKEN" as const),
+          takenAt: missed || skipped ? null : new Date(dueAt.getTime() + (6 + ((back * 7 + h) % 23)) * 60 * 1000),
+          notifiedAt: missed ? new Date() : null,
+          markedById: marked ? user.id : null,
+          selfMarked: marked && m.memberId === appa.id,
+          note: notes[`${m.name} ${back} ${time}`] ?? null,
         });
       }
     }
   }
+  await prisma.doseLog.createMany({ data: logs });
 
   // A lab report already read, with two values worth discussing.
   const report = await prisma.labReport.create({

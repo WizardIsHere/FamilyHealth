@@ -11,6 +11,8 @@ import { DoseRow, AlertRow, doseState } from "../../components/rows";
 import { Art } from "../../components/Art";
 import { useHue } from "../../components/MemberAvatar";
 import { Screen, SectionHead, T, Button, EmptyState, SkeletonRows, ErrorRetry, Row, Notice, ArtDisc } from "../../ui";
+import { daySummary } from "../../lib/summary";
+import { shareText } from "../../lib/share";
 
 const SLOTS: Slot[] = ["Morning", "Afternoon", "Evening", "Night"];
 
@@ -109,6 +111,17 @@ export default function Today() {
               </View>
             ))
           )}
+
+          {doses.length > 0 && day <= todayDay() ? (
+            <Button
+              label={isToday ? "Share today's summary" : "Share this day's summary"}
+              variant="secondary"
+              icon="share"
+              onPress={() => {
+                shareText(daySummary(data)).catch(() => {});
+              }}
+            />
+          ) : null}
 
           {isToday && lowStock.length > 0 ? (
             <View>

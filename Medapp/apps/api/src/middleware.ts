@@ -32,7 +32,7 @@ export function requireFamilyRole(...allowed: Role[]) {
   };
 }
 
-export type Access = { ok: true } | { ok: false; status: 403 | 404; error: string };
+export type Access = { ok: true; role: Role } | { ok: false; status: 403 | 404; error: string };
 
 /**
  * Single source of truth for "can this user act on this member profile?".
@@ -48,7 +48,7 @@ export async function checkMemberAccess(userId: string, memberId: string, allowe
     return { ok: false, status: 403, error: "You don't have access to this family" };
   if (membership.role === "MEMBER" && membership.memberProfileId !== member.id)
     return { ok: false, status: 403, error: "You can only view your own health data" };
-  return { ok: true };
+  return { ok: true, role: membership.role };
 }
 
 // Checks access to the member profile named by req.params.memberId.
