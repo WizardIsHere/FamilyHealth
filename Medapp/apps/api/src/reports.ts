@@ -34,6 +34,8 @@ reportsRouter.post(
   "/members/:memberId/reports",
   requireMemberRole("ADMIN", "CAREGIVER"),
   async (req, res) => {
+    // The public demo never stores strangers' medical photos or sends them to Gemini.
+    if (process.env.DEMO_MODE === "1") return res.status(403).json({ error: "Uploading reports is turned off in this demo" });
     const input = UploadReportInput.safeParse(req.body);
     if (!input.success) return res.status(400).json({ error: input.error.issues[0].message });
 

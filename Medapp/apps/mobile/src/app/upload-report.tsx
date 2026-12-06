@@ -10,6 +10,7 @@ import { useTheme } from "../theme/useTheme";
 import { space } from "../theme/tokens";
 import { Icon, type IconName } from "../components/Icon";
 import { Screen, TopBar, T, InlineError, Notice } from "../ui";
+import { DEMO } from "../config";
 
 export default function UploadReport() {
   const { memberId } = useLocalSearchParams<{ memberId: string }>();
@@ -71,10 +72,19 @@ export default function UploadReport() {
       <T muted style={{ marginTop: space(2) }}>
         FamilyHealth reads each value, marks anything outside the normal range and explains the report in plain words. It takes about a minute.
       </T>
-      <View style={{ marginTop: space(6), borderTopWidth: 2, borderColor: t.ink }}>
-        {option("camera", "camera", "Take a photo", "Lay the page flat in good light, the whole page in view")}
-        {option("library", "image", "Choose from photos", "A photo or screenshot you already have")}
-      </View>
+      {DEMO ? (
+        <Notice
+          tone="attention"
+          art="test_tube"
+          title="Uploading is off in this demo"
+          text="So nobody's real medical photos end up on a public server. Open Amma's reports to see one that has already been read."
+        />
+      ) : (
+        <View style={{ marginTop: space(6), borderTopWidth: 2, borderColor: t.ink }}>
+          {option("camera", "camera", "Take a photo", "Lay the page flat in good light, the whole page in view")}
+          {option("library", "image", "Choose from photos", "A photo or screenshot you already have")}
+        </View>
+      )}
       <InlineError text={error} />
       <Notice text="The summary is there to help you understand the report. It is not a diagnosis. Discuss results with a doctor." />
     </Screen>

@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { View, Text, Pressable, RefreshControl } from "react-native";
+import { View, Text, Pressable, RefreshControl, useWindowDimensions } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { useMemberDoses, useMember, useDoseAction } from "../api/hooks";
 import { useSession } from "../stores/session";
@@ -10,6 +10,13 @@ import { DoseRow, doseState } from "../components/rows";
 import { Art, formArt } from "../components/Art";
 import { TearOffLeaf } from "../components/calendar";
 import { Screen, SectionHead, T, Button, SkeletonRows, ErrorRetry, EmptyState } from "../ui";
+
+/** Display size that keeps the longest word of a medicine name on one line inside the next-dose card. */
+function nameSize(name: string, screenWidth: number) {
+  const inner = Math.min(screenWidth, 640) - space(5) * 4; // page gutters + card padding
+  const longest = Math.max(...name.split(/\s+/).map((w) => w.length), 1);
+  return Math.max(32, Math.min(56, Math.floor(inner / (longest * 0.6))));
+}
 
 function greeting() {
   const h = new Date().getHours();
@@ -26,6 +33,7 @@ export default function MemberMode() {
   const { member } = useMember(memberId);
   const doses = useMemberDoses(memberId, today);
   const act = useDoseAction();
+  const { width } = useWindowDimensions();
 
   // Keep "due now" honest while the phone sits on the table.
   useEffect(() => {
@@ -78,7 +86,7 @@ export default function MemberMode() {
                 </Text>
                 <Art name={formArt(next.form)} size={84} />
               </View>
-              <T v="display" color={t.blue} style={{ fontFamily: font.bold }}>{next.medicationName}</T>
+              <T v="display" color={t.blue} style={{ fontFamily: font.bold, fontSize: nameSize(next.medicationName, width), lineHeight: Math.round(nameSize(next.medicationName, width) * 1.1) }}>{next.medicationName}</T>
               <T style={{ marginTop: space(1) }} color={sh.ink}>
                 {[next.strength, next.quantity && next.quantity > 1 ? `${next.quantity} tablets` : "1 tablet"].filter(Boolean).join(", ")}
               </T>

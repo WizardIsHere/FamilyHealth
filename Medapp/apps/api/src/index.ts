@@ -7,6 +7,7 @@ import { pushTokensRouter, runDoseCheck, runVaccineCheck } from "./notifications
 import { reportsRouter, resumePendingReports } from "./reports.js";
 import { vaccinationsRouter } from "./vaccinations.js";
 import { overviewRouter } from "./overview.js";
+import { cronRouter } from "./cron.js";
 
 const app = express();
 app.disable("x-powered-by");
@@ -34,6 +35,7 @@ app.use((req, res, next) => {
 });
 
 app.get("/health", (_req, res) => res.json({ ok: true }));
+app.use("/cron", cronRouter); // before the routers that require a login for every path
 app.use("/auth", authRouter);
 app.use("/me", accountRouter);
 app.use("/families", familiesRouter);
@@ -50,13 +52,19 @@ app.use((err: Error, _req: express.Request, res: express.Response, _next: expres
   res.status(500).json({ error: "Something went wrong, please try again" });
 });
 
-const port = Number(process.env.PORT ?? 4000);
-app.listen(port, () => {
-  console.log(`API on :${port}`);
-  resumePendingReports().catch((err) => console.error("resume pending reports failed", err));
-});
+export default app;
 
-// ponytail: in-process interval, not a real job queue — fine at this scale, swap for a
-// proper scheduler (e.g. cron worker) if the API ever runs as multiple instances.
-setInterval(() => runDoseCheck().catch((err) => console.error("dose check failed", err)), 5 * 60 * 1000);
-setInterval(() => runVaccineCheck().catch((err) => console.error("vaccine check failed", err)), 60 * 60 * 1000);
+// On Vercel the app above is the whole function; Vercel Cron drives the checks (cron.ts).
+// Everywhere else it runs as one long-lived server with in-process timers.
+if (!process.env.VERCEL) {
+  const port = Number(process.env.PORT ?? 4000);
+  app.listen(port, () => {
+    console.log(`API on :${port}`);
+    resumePendingReports().catch((err) => console.error("resume pending reports failed", err));
+  });
+
+  // ponytail: in-process interval, not a real job queue — fine at this scale, swap for a
+  // proper scheduler (e.g. cron worker) if the API ever runs as multiple instances.
+  setInterval(() => runDoseCheck().catch((err) => console.error("dose check failed", err)), 5 * 60 * 1000);
+  setInterval(() => runVaccineCheck().catch((err) => console.error("vaccine check failed", err)), 60 * 60 * 1000);
+}
