@@ -1,19 +1,22 @@
 import { useEffect } from "react";
 import { Stack } from "expo-router";
-import { View, ActivityIndicator, Platform } from "react-native";
+import { View, ActivityIndicator, Platform, useColorScheme } from "react-native";
+import { StatusBar } from "expo-status-bar";
+import { SafeAreaProvider } from "react-native-safe-area-context";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import * as Notifications from "expo-notifications";
 import { useFonts } from "expo-font";
+import { Barlow_400Regular, Barlow_500Medium, Barlow_600SemiBold, Barlow_700Bold } from "@expo-google-fonts/barlow";
 import {
-  SourceSans3_400Regular,
-  SourceSans3_500Medium,
-  SourceSans3_600SemiBold,
-  SourceSans3_700Bold,
-} from "@expo-google-fonts/source-sans-3";
-import { Lexend_600SemiBold, Lexend_700Bold } from "@expo-google-fonts/lexend";
+  BarlowCondensed_500Medium,
+  BarlowCondensed_600SemiBold,
+  BarlowCondensed_700Bold,
+  BarlowCondensed_800ExtraBold,
+} from "@expo-google-fonts/barlow-condensed";
 import { useSession } from "../stores/session";
+import { color } from "../theme/tokens";
 
-const queryClient = new QueryClient();
+const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 30_000, retry: 1 } } });
 
 if (Platform.OS !== "web") {
   Notifications.setNotificationHandler({
@@ -28,13 +31,17 @@ if (Platform.OS !== "web") {
 
 export default function RootLayout() {
   const hydrate = useSession((s) => s.hydrate);
+  const scheme = useColorScheme() === "dark" ? "dark" : "light";
+  const t = color[scheme];
   const [fontsLoaded] = useFonts({
-    SourceSans3_400Regular,
-    SourceSans3_500Medium,
-    SourceSans3_600SemiBold,
-    SourceSans3_700Bold,
-    Lexend_600SemiBold,
-    Lexend_700Bold,
+    Barlow_400Regular,
+    Barlow_500Medium,
+    Barlow_600SemiBold,
+    Barlow_700Bold,
+    BarlowCondensed_500Medium,
+    BarlowCondensed_600SemiBold,
+    BarlowCondensed_700Bold,
+    BarlowCondensed_800ExtraBold,
   });
 
   useEffect(() => {
@@ -43,15 +50,25 @@ export default function RootLayout() {
 
   if (!fontsLoaded) {
     return (
-      <View style={{ flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: "#FAFAFA" }}>
-        <ActivityIndicator color="#4F46E5" />
+      <View style={{ flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: t.paper }}>
+        <ActivityIndicator color={t.blue} />
       </View>
     );
   }
 
   return (
-    <QueryClientProvider client={queryClient}>
-      <Stack screenOptions={{ headerShown: false }} />
-    </QueryClientProvider>
+    <SafeAreaProvider>
+      <QueryClientProvider client={queryClient}>
+        <StatusBar style={scheme === "dark" ? "light" : "dark"} />
+        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: t.paper } }}>
+          <Stack.Screen name="(tabs)" />
+          <Stack.Screen name="add-member" options={{ presentation: "modal" }} />
+          <Stack.Screen name="medication" options={{ presentation: "modal" }} />
+          <Stack.Screen name="upload-report" options={{ presentation: "modal" }} />
+          <Stack.Screen name="join" options={{ presentation: "modal" }} />
+          <Stack.Screen name="member-mode" options={{ gestureEnabled: false }} />
+        </Stack>
+      </QueryClientProvider>
+    </SafeAreaProvider>
   );
 }

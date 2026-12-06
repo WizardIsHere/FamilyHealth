@@ -19,6 +19,15 @@ export const RefreshInput = z.object({
 });
 export type RefreshInput = z.infer<typeof RefreshInput>;
 
+export const ForgotPasswordInput = z.object({ email: z.string().email() });
+export type ForgotPasswordInput = z.infer<typeof ForgotPasswordInput>;
+
+export const ResetPasswordInput = z.object({
+  token: z.string().min(1),
+  password: z.string().min(8, "Password must be at least 8 characters"),
+});
+export type ResetPasswordInput = z.infer<typeof ResetPasswordInput>;
+
 export type AuthTokens = {
   accessToken: string;
   refreshToken: string;
@@ -37,16 +46,32 @@ export const CreateFamilyInput = z.object({
 });
 export type CreateFamilyInput = z.infer<typeof CreateFamilyInput>;
 
+// "<figure>:<skin tone>", e.g. "old_woman:medium". The app owns the list of figures.
+export const AvatarStyle = z.string().regex(/^[a-z_]+:[a-z-]+$/, "Unknown avatar").max(48);
+
 export const CreateMemberInput = z.object({
   name: z.string().min(1).max(100),
   dob: z.string().date(), // YYYY-MM-DD
   sex: Sex,
   relation: z.string().min(1).max(50), // "Mother", "Son", ...
+  timezone: z.string().min(1).max(64).optional(), // IANA, defaults to Asia/Kolkata
+  avatarStyle: AvatarStyle.optional(),
   consent: z.literal(true, {
     errorMap: () => ({ message: "Consent is required to add a member" }),
   }),
 });
 export type CreateMemberInput = z.infer<typeof CreateMemberInput>;
+
+export const UpdateMemberInput = z
+  .object({
+    name: z.string().min(1).max(100),
+    dob: z.string().date(),
+    sex: Sex,
+    relation: z.string().min(1).max(50),
+    avatarStyle: AvatarStyle.nullable(), // null resets to the look picked from age and sex
+  })
+  .partial();
+export type UpdateMemberInput = z.infer<typeof UpdateMemberInput>;
 
 export type MemberProfileDto = {
   id: string;
@@ -56,12 +81,21 @@ export type MemberProfileDto = {
   sex: Sex;
   relation: string;
   isManaged: boolean;
+  timezone: string;
+  avatarStyle: string | null;
 };
+
+export const CreateInviteInput = z.object({
+  // Link the invitee to an existing profile: they get MEMBER access to that profile only.
+  memberId: z.string().min(1).optional(),
+});
+export type CreateInviteInput = z.infer<typeof CreateInviteInput>;
 
 export type FamilyDto = {
   id: string;
   name: string;
   role: Role; // caller's role in this family
+  myMemberId: string | null; // profile linked to the caller (MEMBER role), if any
   members: MemberProfileDto[];
 };
 
@@ -78,6 +112,21 @@ export const CreateMedicationInput = z.object({
   refillByDate: z.string().date().optional(),
 });
 export type CreateMedicationInput = z.infer<typeof CreateMedicationInput>;
+
+export const UpdateMedicationInput = z
+  .object({
+    name: z.string().min(1).max(100),
+    strength: z.string().max(50).nullable(),
+    form: z.string().max(50).nullable(),
+    instructions: z.string().max(300).nullable(),
+    timesOfDay: z.array(z.string().regex(/^\d{2}:\d{2}$/)).min(1),
+    daysOfWeek: z.array(z.number().int().min(0).max(6)),
+    quantity: z.number().int().min(1),
+    pillsRemaining: z.number().int().min(0),
+    refillByDate: z.string().date().nullable(),
+  })
+  .partial();
+export type UpdateMedicationInput = z.infer<typeof UpdateMedicationInput>;
 
 export const DoseStatus = z.enum(["PENDING", "TAKEN", "MISSED", "SKIPPED"]);
 export type DoseStatus = z.infer<typeof DoseStatus>;
@@ -108,14 +157,64 @@ export type DoseDto = {
   medicationId: string;
   medicationName: string;
   strength: string | null;
+  form?: string | null; // Tablet, Syrup, Drops... picks the medicine's picture
   dueAt: string;
   status: DoseStatus;
   takenAt: string | null;
+  quantity?: number;
+  /** Projected from the schedule for a future day; not actionable yet. */
+  planned?: boolean;
+};
+
+// ---- overview (caregiver home: today across everyone) ----
+export type Severity = "red" | "amber" | "green";
+
+export type AlertKind = "MISSED_DOSE" | "REFILL_LOW" | "VACCINE_DUE" | "VACCINE_OVERDUE" | "LAB_FLAG";
+
+export type AlertDto = {
+  id: string;
+  kind: AlertKind;
+  severity: Exclude<Severity, "green">;
+  memberId: string;
+  memberName: string;
+  title: string;
+  detail: string;
+  /** id of the dose, medication, vaccination or report the alert is about */
+  targetId: string;
+};
+
+export type OverviewDoseDto = DoseDto & { memberId: string; memberName: string };
+
+export type StockDto = {
+  medicationId: string;
+  memberId: string;
+  memberName: string;
+  name: string;
+  strength: string | null;
+  pillsRemaining: number;
+  perDay: number;
+  daysLeft: number | null;
+};
+
+export type MemberSummaryDto = MemberProfileDto & {
+  familyName: string;
+  role: Role; // caller's role in this member's family
+  status: Severity;
+  dosesToday: { total: number; taken: number; missed: number };
+};
+
+export type OverviewDto = {
+  date: string; // YYYY-MM-DD the doses belong to
+  today: string; // YYYY-MM-DD "today" in the family's timezone
+  members: MemberSummaryDto[];
+  doses: OverviewDoseDto[];
+  alerts: AlertDto[];
+  stock: StockDto[];
 };
 
 // ---- lab reports ----
 export const UploadReportInput = z.object({
-  fileBase64: z.string().min(1),
+  fileBase64: z.string().min(1).max(14_000_000, "File is too large (10 MB max)"),
   fileType: z.enum(["pdf", "image"]),
 });
 export type UploadReportInput = z.infer<typeof UploadReportInput>;
@@ -123,7 +222,7 @@ export type UploadReportInput = z.infer<typeof UploadReportInput>;
 export const ReportStatus = z.enum(["UPLOADED", "PROCESSING", "READY", "FAILED"]);
 export type ReportStatus = z.infer<typeof ReportStatus>;
 
-export const LabFlag = z.enum(["NORMAL", "HIGH", "LOW", "CRITICAL"]);
+export const LabFlag = z.enum(["NORMAL", "HIGH", "LOW", "CRITICAL", "UNKNOWN"]);
 export type LabFlag = z.infer<typeof LabFlag>;
 
 export type LabResultDto = {

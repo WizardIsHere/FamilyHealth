@@ -46,9 +46,14 @@ vaccinationsRouter.patch("/vaccinations/:id", async (req, res) => {
   if (!membership || !["ADMIN", "CAREGIVER"].includes(membership.role))
     return res.status(403).json({ error: "You don't have access to this family" });
 
+  // Optional { givenDate: "YYYY-MM-DD" } for a dose given earlier; never in the future.
+  const raw = typeof req.body?.givenDate === "string" ? req.body.givenDate : null;
+  const givenDate = raw && /^\d{4}-\d{2}-\d{2}$/.test(raw) ? new Date(`${raw}T12:00:00Z`) : new Date();
+  if (Number.isNaN(givenDate.getTime()) || givenDate.getTime() > Date.now() + 24 * 3600 * 1000)
+    return res.status(400).json({ error: "Choose a date that is not in the future" });
   const updated = await prisma.vaccination.update({
     where: { id: vax.id },
-    data: { status: "GIVEN", givenDate: new Date() },
+    data: { status: "GIVEN", givenDate },
   });
   const code = await prisma.vaccineSchedule.findUnique({ where: { code: updated.vaccineCode } });
   res.json(toVaccinationDto(updated, code?.name ?? updated.vaccineCode));

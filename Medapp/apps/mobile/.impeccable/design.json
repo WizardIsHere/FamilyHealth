@@ -1,0 +1,977 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-06T11:05:53.472520+00:00",
+  "title": "Design System: FamilyHealth",
+  "extensions": {
+    "colorMeta": {
+      "calendar-white": {
+        "role": "neutral",
+        "displayName": "Calendar White",
+        "canonical": "#FFFFFF",
+        "tonalRamp": [
+          "#262626",
+          "#454545",
+          "#636363",
+          "#828282",
+          "#A1A1A1",
+          "#BFBFBF",
+          "#DBDBDB",
+          "#F2F2F2"
+        ]
+      },
+      "paper-sunk": {
+        "role": "neutral",
+        "displayName": "Paper Sunk",
+        "canonical": "#F4F3F1",
+        "tonalRamp": [
+          "#292724",
+          "#4B473F",
+          "#6E6759",
+          "#918773",
+          "#AAA497",
+          "#C5C1BA",
+          "#DEDCD9",
+          "#F3F2F2"
+        ]
+      },
+      "print-black": {
+        "role": "neutral",
+        "displayName": "Print Black",
+        "canonical": "#161616",
+        "tonalRamp": [
+          "#262626",
+          "#454545",
+          "#636363",
+          "#828282",
+          "#A1A1A1",
+          "#BFBFBF",
+          "#DBDBDB",
+          "#F2F2F2"
+        ]
+      },
+      "pencil-grey": {
+        "role": "neutral",
+        "displayName": "Pencil Grey",
+        "canonical": "#62605C",
+        "tonalRamp": [
+          "#272725",
+          "#474643",
+          "#676460",
+          "#86837E",
+          "#A4A29E",
+          "#C1C0BD",
+          "#DCDCDA",
+          "#F3F2F2"
+        ]
+      },
+      "hairline": {
+        "role": "neutral",
+        "displayName": "Hairline",
+        "canonical": "#E4E1DC",
+        "tonalRamp": [
+          "#292723",
+          "#4B463E",
+          "#6F6658",
+          "#928672",
+          "#ABA396",
+          "#C5C1B9",
+          "#DEDCD9",
+          "#F3F2F1"
+        ]
+      },
+      "placeholder-grey": {
+        "role": "neutral",
+        "displayName": "Placeholder Grey",
+        "canonical": "#A19E98",
+        "tonalRamp": [
+          "#282725",
+          "#484642",
+          "#68655F",
+          "#88847C",
+          "#A5A29C",
+          "#C2C0BC",
+          "#DDDCDA",
+          "#F3F2F2"
+        ]
+      },
+      "sunday-red": {
+        "role": "secondary",
+        "displayName": "Sunday Red",
+        "canonical": "#D7261E",
+        "tonalRamp": [
+          "#371715",
+          "#6A221F",
+          "#A52822",
+          "#DF2D25",
+          "#DD6A65",
+          "#E1A09E",
+          "#EBCDCC",
+          "#F7EEEE"
+        ]
+      },
+      "sunday-red-tint": {
+        "role": "secondary",
+        "displayName": "Sunday Red Tint",
+        "canonical": "#FCE8E6",
+        "tonalRamp": [
+          "#381815",
+          "#6C251E",
+          "#A72C20",
+          "#E33321",
+          "#DF6D62",
+          "#E2A39C",
+          "#EBCECB",
+          "#F7EEEE"
+        ]
+      },
+      "ballpoint-blue": {
+        "role": "primary",
+        "displayName": "Ballpoint Blue",
+        "canonical": "#1F4FA8",
+        "tonalRamp": [
+          "#172236",
+          "#233B67",
+          "#28529F",
+          "#2D69D7",
+          "#6A90D7",
+          "#A1B6DE",
+          "#CDD7E9",
+          "#EEF1F6"
+        ]
+      },
+      "ballpoint-blue-tint": {
+        "role": "primary",
+        "displayName": "Ballpoint Blue Tint",
+        "canonical": "#E8EEF9",
+        "tonalRamp": [
+          "#192233",
+          "#283C62",
+          "#315596",
+          "#3A6DCA",
+          "#7293CF",
+          "#A5B8D9",
+          "#CFD8E7",
+          "#EFF1F6"
+        ]
+      },
+      "saffron": {
+        "role": "tertiary",
+        "displayName": "Saffron",
+        "canonical": "#F0A202",
+        "tonalRamp": [
+          "#3C2E10",
+          "#765614",
+          "#B8810F",
+          "#FBAC09",
+          "#EFBC52",
+          "#EBCE93",
+          "#EFE2C7",
+          "#F8F4EC"
+        ]
+      },
+      "saffron-tint": {
+        "role": "tertiary",
+        "displayName": "Saffron Tint",
+        "canonical": "#FDF1D6",
+        "tonalRamp": [
+          "#3A2E12",
+          "#725618",
+          "#B28215",
+          "#F2AD12",
+          "#E9BC58",
+          "#E8CF97",
+          "#EEE2C9",
+          "#F8F4ED"
+        ]
+      },
+      "night-paper": {
+        "role": "neutral",
+        "displayName": "Night Paper",
+        "canonical": "#141414",
+        "tonalRamp": [
+          "#262626",
+          "#454545",
+          "#636363",
+          "#828282",
+          "#A1A1A1",
+          "#BFBFBF",
+          "#DBDBDB",
+          "#F2F2F2"
+        ]
+      },
+      "night-paper-sunk": {
+        "role": "neutral",
+        "displayName": "Night Paper Sunk",
+        "canonical": "#1E1E1E",
+        "tonalRamp": [
+          "#262626",
+          "#454545",
+          "#636363",
+          "#828282",
+          "#A1A1A1",
+          "#BFBFBF",
+          "#DBDBDB",
+          "#F2F2F2"
+        ]
+      },
+      "night-ink": {
+        "role": "neutral",
+        "displayName": "Night Ink",
+        "canonical": "#F2F0EC",
+        "tonalRamp": [
+          "#2A2822",
+          "#4E483C",
+          "#746953",
+          "#998A6B",
+          "#B0A692",
+          "#C8C2B7",
+          "#DFDDD7",
+          "#F3F3F1"
+        ]
+      },
+      "night-pencil": {
+        "role": "neutral",
+        "displayName": "Night Pencil",
+        "canonical": "#A9A6A0",
+        "tonalRamp": [
+          "#282724",
+          "#484641",
+          "#68655F",
+          "#88847C",
+          "#A5A29C",
+          "#C2C0BC",
+          "#DDDCDA",
+          "#F3F2F2"
+        ]
+      },
+      "night-hairline": {
+        "role": "neutral",
+        "displayName": "Night Hairline",
+        "canonical": "#2E2D2B",
+        "tonalRamp": [
+          "#282725",
+          "#474643",
+          "#676560",
+          "#86837E",
+          "#A4A29D",
+          "#C1C0BD",
+          "#DDDCDA",
+          "#F3F2F2"
+        ]
+      },
+      "night-red": {
+        "role": "secondary",
+        "displayName": "Night Red",
+        "canonical": "#FF6A5E",
+        "tonalRamp": [
+          "#3C1310",
+          "#771A13",
+          "#BA1A0D",
+          "#FE1907",
+          "#F05D51",
+          "#EC9993",
+          "#F0CAC7",
+          "#F8EDEC"
+        ]
+      },
+      "night-blue": {
+        "role": "primary",
+        "displayName": "Night Blue",
+        "canonical": "#93B2FF",
+        "tonalRamp": [
+          "#101D3C",
+          "#133077",
+          "#0D3FBA",
+          "#074DFE",
+          "#517FF0",
+          "#93ACEC",
+          "#C7D3F0",
+          "#ECF0F8"
+        ]
+      },
+      "night-saffron": {
+        "role": "tertiary",
+        "displayName": "Night Saffron",
+        "canonical": "#F5B53A",
+        "tonalRamp": [
+          "#3A2D12",
+          "#725318",
+          "#B17C15",
+          "#F2A513",
+          "#E9B759",
+          "#E8CC97",
+          "#EEE1C9",
+          "#F8F4ED"
+        ]
+      },
+      "member-pencil": {
+        "role": "neutral",
+        "displayName": "Member Pencil",
+        "canonical": "#3B3A37",
+        "tonalRamp": [
+          "#282725",
+          "#474642",
+          "#676560",
+          "#86847E",
+          "#A4A29D",
+          "#C1C0BD",
+          "#DDDCDA",
+          "#F3F2F2"
+        ]
+      },
+      "member-hairline": {
+        "role": "neutral",
+        "displayName": "Member Hairline",
+        "canonical": "#BDBAB4",
+        "tonalRamp": [
+          "#282725",
+          "#484642",
+          "#69655E",
+          "#8A857A",
+          "#A6A29C",
+          "#C2C0BC",
+          "#DDDCDA",
+          "#F3F2F2"
+        ]
+      },
+      "member-blue": {
+        "role": "primary",
+        "displayName": "Member Blue",
+        "canonical": "#163C85",
+        "tonalRamp": [
+          "#162136",
+          "#213A69",
+          "#2650A1",
+          "#2A66DA",
+          "#688FDA",
+          "#9FB5DF",
+          "#CDD7EA",
+          "#EEF1F6"
+        ]
+      },
+      "done-green": {
+        "role": "tertiary",
+        "displayName": "Done Green",
+        "canonical": "#18723F",
+        "tonalRamp": [
+          "#183524",
+          "#246541",
+          "#2B9C5C",
+          "#32D377",
+          "#6DD59A",
+          "#A2DCBB",
+          "#CEE9DA",
+          "#EEF6F2"
+        ]
+      },
+      "done-green-tint": {
+        "role": "tertiary",
+        "displayName": "Done Green Tint",
+        "canonical": "#DDF3E4",
+        "tonalRamp": [
+          "#1C3122",
+          "#2D5D3C",
+          "#3A8D54",
+          "#47BD6D",
+          "#7BC793",
+          "#AAD5B7",
+          "#D2E5D8",
+          "#EFF5F1"
+        ]
+      },
+      "night-green": {
+        "role": "tertiary",
+        "displayName": "Night Green",
+        "canonical": "#6FD596",
+        "tonalRamp": [
+          "#1A3223",
+          "#2A603E",
+          "#349358",
+          "#3EC672",
+          "#75CC96",
+          "#A7D8B9",
+          "#D0E6D9",
+          "#EFF5F1"
+        ]
+      },
+      "marker-coral": {
+        "role": "neutral",
+        "displayName": "Marker Coral",
+        "canonical": "#A93A1F",
+        "tonalRamp": [
+          "#361D17",
+          "#673022",
+          "#9F3F28",
+          "#D74E2D",
+          "#D87F6A",
+          "#DEADA0",
+          "#E9D3CD",
+          "#F6F0EE"
+        ]
+      },
+      "marker-coral-tint": {
+        "role": "neutral",
+        "displayName": "Marker Coral Tint",
+        "canonical": "#FFE3DC",
+        "tonalRamp": [
+          "#3C1910",
+          "#772713",
+          "#BA300D",
+          "#FE3807",
+          "#F07151",
+          "#ECA493",
+          "#F0CFC7",
+          "#F8EFEC"
+        ]
+      },
+      "marker-teal": {
+        "role": "neutral",
+        "displayName": "Marker Teal",
+        "canonical": "#0D6B5E",
+        "tonalRamp": [
+          "#153833",
+          "#1E6C61",
+          "#20A794",
+          "#21E3C8",
+          "#62DFCE",
+          "#9CE2D9",
+          "#CBEBE7",
+          "#EEF7F6"
+        ]
+      },
+      "marker-teal-tint": {
+        "role": "neutral",
+        "displayName": "Marker Teal Tint",
+        "canonical": "#D4F2EC",
+        "tonalRamp": [
+          "#1A322D",
+          "#2A6055",
+          "#35927F",
+          "#40C4AA",
+          "#76CBBA",
+          "#A7D7CE",
+          "#D0E6E2",
+          "#EFF5F4"
+        ]
+      },
+      "marker-violet": {
+        "role": "neutral",
+        "displayName": "Marker Violet",
+        "canonical": "#5B33B8",
+        "tonalRamp": [
+          "#211A33",
+          "#3A2961",
+          "#503394",
+          "#663CC8",
+          "#8F74CE",
+          "#B5A6D9",
+          "#D7D0E7",
+          "#F1EFF6"
+        ]
+      },
+      "marker-violet-tint": {
+        "role": "neutral",
+        "displayName": "Marker Violet Tint",
+        "canonical": "#E9E1FF",
+        "tonalRamp": [
+          "#1C103C",
+          "#2E1377",
+          "#3B0DBA",
+          "#4807FE",
+          "#7B51F0",
+          "#AA93EC",
+          "#D2C7F0",
+          "#F0ECF8"
+        ]
+      },
+      "marker-marigold": {
+        "role": "neutral",
+        "displayName": "Marker Marigold",
+        "canonical": "#855300",
+        "tonalRamp": [
+          "#3C2C10",
+          "#775113",
+          "#BA790D",
+          "#FEA107",
+          "#F0B451",
+          "#ECCA93",
+          "#F0E0C7",
+          "#F8F4EC"
+        ]
+      },
+      "marker-marigold-tint": {
+        "role": "neutral",
+        "displayName": "Marker Marigold Tint",
+        "canonical": "#FFEDC7",
+        "tonalRamp": [
+          "#3C2E10",
+          "#775713",
+          "#BA820D",
+          "#FEAE07",
+          "#F0BD51",
+          "#ECCF93",
+          "#F0E3C7",
+          "#F8F4EC"
+        ]
+      },
+      "marker-sky": {
+        "role": "neutral",
+        "displayName": "Marker Sky",
+        "canonical": "#14609C",
+        "tonalRamp": [
+          "#152837",
+          "#1E496B",
+          "#216BA6",
+          "#238DE1",
+          "#63A8DE",
+          "#9DC3E2",
+          "#CCDDEB",
+          "#EEF3F7"
+        ]
+      },
+      "marker-sky-tint": {
+        "role": "neutral",
+        "displayName": "Marker Sky Tint",
+        "canonical": "#DAEEFF",
+        "tonalRamp": [
+          "#10283C",
+          "#134977",
+          "#0D6ABA",
+          "#078CFE",
+          "#51A7F0",
+          "#93C3EC",
+          "#C7DDF0",
+          "#ECF3F8"
+        ]
+      },
+      "marker-rose": {
+        "role": "neutral",
+        "displayName": "Marker Rose",
+        "canonical": "#A42C63",
+        "tonalRamp": [
+          "#331925",
+          "#622842",
+          "#95325F",
+          "#C93B7C",
+          "#CF739D",
+          "#D9A6BD",
+          "#E7D0DA",
+          "#F6EFF2"
+        ]
+      },
+      "marker-rose-tint": {
+        "role": "neutral",
+        "displayName": "Marker Rose Tint",
+        "canonical": "#FFE0EE",
+        "tonalRamp": [
+          "#3C1024",
+          "#771340",
+          "#BA0D5B",
+          "#FE0776",
+          "#F05199",
+          "#EC93BB",
+          "#F0C7D9",
+          "#F8ECF2"
+        ]
+      },
+      "marker-leaf": {
+        "role": "neutral",
+        "displayName": "Marker Leaf",
+        "canonical": "#386F1C",
+        "tonalRamp": [
+          "#223319",
+          "#3B6327",
+          "#539730",
+          "#6ACC38",
+          "#91D071",
+          "#B7DAA5",
+          "#D7E7CF",
+          "#F1F6EF"
+        ]
+      },
+      "marker-leaf-tint": {
+        "role": "neutral",
+        "displayName": "Marker Leaf Tint",
+        "canonical": "#E0F3D6",
+        "tonalRamp": [
+          "#22321A",
+          "#3C602A",
+          "#559334",
+          "#6DC63F",
+          "#93CC75",
+          "#B8D8A7",
+          "#D8E6D0",
+          "#F1F5EF"
+        ]
+      },
+      "marker-indigo": {
+        "role": "neutral",
+        "displayName": "Marker Indigo",
+        "canonical": "#3E4C8A",
+        "tonalRamp": [
+          "#1E212F",
+          "#323958",
+          "#434F84",
+          "#5364B1",
+          "#828EBF",
+          "#AEB5D0",
+          "#D4D6E3",
+          "#F0F1F4"
+        ]
+      },
+      "marker-indigo-tint": {
+        "role": "neutral",
+        "displayName": "Marker Indigo Tint",
+        "canonical": "#E2E6F5",
+        "tonalRamp": [
+          "#1B2031",
+          "#2D375D",
+          "#394B8E",
+          "#465FBE",
+          "#7A8AC7",
+          "#AAB3D5",
+          "#D1D6E5",
+          "#EFF1F5"
+        ]
+      },
+      "morning-ink": {
+        "role": "neutral",
+        "displayName": "Morning Ink",
+        "canonical": "#7A4A00",
+        "tonalRamp": [
+          "#3C2B10",
+          "#774F13",
+          "#BA760D",
+          "#FE9C07",
+          "#F0B251",
+          "#ECC993",
+          "#F0E0C7",
+          "#F8F3EC"
+        ]
+      },
+      "morning-tint": {
+        "role": "neutral",
+        "displayName": "Morning Tint",
+        "canonical": "#FFF1CC",
+        "tonalRamp": [
+          "#3C3010",
+          "#775B13",
+          "#BA8A0D",
+          "#FEBA07",
+          "#F0C551",
+          "#ECD393",
+          "#F0E4C7",
+          "#F8F5EC"
+        ]
+      },
+      "afternoon-ink": {
+        "role": "neutral",
+        "displayName": "Afternoon Ink",
+        "canonical": "#135A8F",
+        "tonalRamp": [
+          "#152937",
+          "#1F4A6B",
+          "#216DA6",
+          "#2490E1",
+          "#64A9DE",
+          "#9DC4E1",
+          "#CCDEEB",
+          "#EEF3F7"
+        ]
+      },
+      "afternoon-tint": {
+        "role": "neutral",
+        "displayName": "Afternoon Tint",
+        "canonical": "#DDF0FF",
+        "tonalRamp": [
+          "#10293C",
+          "#134B77",
+          "#0D6EBA",
+          "#0791FE",
+          "#51AAF0",
+          "#93C4EC",
+          "#C7DEF0",
+          "#ECF3F8"
+        ]
+      },
+      "evening-ink": {
+        "role": "neutral",
+        "displayName": "Evening Ink",
+        "canonical": "#963A17",
+        "tonalRamp": [
+          "#371F16",
+          "#693420",
+          "#A34724",
+          "#DD5927",
+          "#DB8666",
+          "#E0B19E",
+          "#EAD5CC",
+          "#F7F0EE"
+        ]
+      },
+      "evening-tint": {
+        "role": "neutral",
+        "displayName": "Evening Tint",
+        "canonical": "#FFE2D3",
+        "tonalRamp": [
+          "#3C1F10",
+          "#773513",
+          "#BA480D",
+          "#FE5B07",
+          "#F08751",
+          "#ECB193",
+          "#F0D5C7",
+          "#F8F0EC"
+        ]
+      },
+      "night-slot-ink": {
+        "role": "neutral",
+        "displayName": "Night Slot Ink",
+        "canonical": "#3F3A99",
+        "tonalRamp": [
+          "#1D1C30",
+          "#312E5B",
+          "#413D8A",
+          "#504ABA",
+          "#817DC5",
+          "#ADABD3",
+          "#D3D2E4",
+          "#F0F0F5"
+        ]
+      },
+      "night-slot-tint": {
+        "role": "neutral",
+        "displayName": "Night Slot Tint",
+        "canonical": "#E5E3FA",
+        "tonalRamp": [
+          "#191736",
+          "#282268",
+          "#3227A0",
+          "#3B2CD8",
+          "#7369D8",
+          "#A6A0DE",
+          "#D0CDE9",
+          "#EFEEF6"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "numeral": {
+        "displayName": "Date Numeral",
+        "purpose": "The day of the month at the head of a dated page."
+      },
+      "display": {
+        "displayName": "Display",
+        "purpose": "A person's name on their profile; medicine name in Member Mode."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Page and sheet titles."
+      },
+      "heading": {
+        "displayName": "Section Head",
+        "purpose": "Uppercase tracked heads on a black rule."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Sentences and summaries."
+      },
+      "entry": {
+        "displayName": "Entry",
+        "purpose": "Medicine names in Ballpoint Blue."
+      },
+      "small": {
+        "displayName": "Small",
+        "purpose": "Row subtitles, hints and meta."
+      },
+      "caption": {
+        "displayName": "Caption",
+        "purpose": "Field labels and month lines in date columns."
+      },
+      "status": {
+        "displayName": "Status",
+        "purpose": "Taken, Missed, Upcoming beside their glyphs."
+      }
+    },
+    "shadows": [
+      {
+        "name": "leaf",
+        "value": "0 4px 10px rgba(22,22,22,0.10)",
+        "purpose": "The tear-off leaf, the one object resting on the page."
+      },
+      {
+        "name": "scrim",
+        "value": "rgba(22,22,22,0.45)",
+        "purpose": "Behind bottom sheets (rgba(0,0,0,0.6) at night)."
+      }
+    ],
+    "motion": [
+      {
+        "name": "press-scale",
+        "value": "scale(0.98)",
+        "purpose": "Buttons while pressed; the Take pill uses 0.96."
+      },
+      {
+        "name": "sheet-slide",
+        "value": "platform modal slide",
+        "purpose": "Bottom sheets rise from the bottom edge."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "content-max",
+        "value": "640px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The one main action on a screen: save, sign in, add.",
+      "html": "<button class=\"ds-btn-primary\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M4.5 12.5l4.8 4.6L19.5 6.8\"/></svg><span>Save changes</span></button>",
+      "css": ".ds-btn-primary{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:50px;padding:0 20px;min-width:240px;border-radius:999px;border:1.5px solid #1F4FA8;background:#1F4FA8;color:#FFFFFF;font:600 16px/1 'Barlow', system-ui, sans-serif;cursor:pointer;transition:transform .12s ease,background .15s ease}.ds-btn-primary:hover{background:#1A4492}.ds-btn-primary:active{transform:scale(.98)}.ds-btn-primary:focus-visible{outline:2px solid #161616;outline-offset:3px}"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Alternative actions beside a primary: cancel, open, join with a code.",
+      "html": "<button class=\"ds-btn-secondary\">I have an invite code</button>",
+      "css": ".ds-btn-secondary{height:50px;padding:0 20px;min-width:240px;border-radius:999px;border:1.5px solid #161616;background:#FFFFFF;color:#161616;font:600 16px/1 'Barlow', system-ui, sans-serif;cursor:pointer;transition:background .15s ease,transform .12s ease}.ds-btn-secondary:hover{background:#F4F3F1}.ds-btn-secondary:active{transform:scale(.98)}.ds-btn-secondary:focus-visible{outline:2px solid #1F4FA8;outline-offset:3px}"
+    },
+    {
+      "name": "Chips",
+      "kind": "chip",
+      "refersTo": "chip-selected",
+      "description": "Tap-to-choose values; selected chips are circled in ballpoint blue with a check.",
+      "html": "<div class=\"ds-chips\"><button class=\"ds-chip ds-chip--on\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M4.5 12.5l4.8 4.6L19.5 6.8\"/></svg>Morning 8:00 AM</button><button class=\"ds-chip\">Night 9:00 PM</button></div>",
+      "css": ".ds-chips{display:flex;gap:8px;flex-wrap:wrap}.ds-chip{display:inline-flex;align-items:center;gap:6px;height:44px;padding:0 16px;border-radius:999px;border:1.5px solid #E4E1DC;background:#FFFFFF;color:#161616;font:600 15px/1 'Barlow', system-ui, sans-serif;cursor:pointer}.ds-chip:hover{background:#F4F3F1}.ds-chip--on{background:#E8EEF9;border-color:#1F4FA8;color:#1F4FA8}.ds-chip--on:hover{background:#E8EEF9}.ds-chip:focus-visible{outline:2px solid #1F4FA8;outline-offset:2px}"
+    },
+    {
+      "name": "Ruled Field",
+      "kind": "input",
+      "refersTo": "field",
+      "description": "Caption label over a value on a ruled underline; blue underline on focus.",
+      "html": "<label class=\"ds-field\"><span>Medicine name</span><input placeholder=\"As printed on the strip\" value=\"Metformin\"></label>",
+      "css": ".ds-field{display:flex;flex-direction:column;gap:4px;width:300px}.ds-field span{font:600 11px/1 'Barlow Condensed', 'Arial Narrow', sans-serif;letter-spacing:1.4px;text-transform:uppercase;color:#62605C}.ds-field input{height:48px;border:0;border-bottom:1px solid #161616;background:transparent;font:500 18px/1 'Barlow', system-ui, sans-serif;color:#161616;padding:0;outline:none}.ds-field input::placeholder{color:#A19E98}.ds-field input:focus{border-bottom:2px solid #1F4FA8}"
+    },
+    {
+      "name": "Section Head",
+      "kind": "custom",
+      "refersTo": "heading",
+      "description": "Tracked condensed caps on a black rule, with right-aligned meta and an optional red count.",
+      "html": "<div class=\"ds-head\"><b>Needs attention</b><i>3</i><em>today</em></div>",
+      "css": ".ds-head{display:flex;align-items:center;gap:8px;width:340px;padding-bottom:6px;border-bottom:1px solid #161616}.ds-head b{font:700 14px/1 'Barlow Condensed', 'Arial Narrow', sans-serif;letter-spacing:2px;text-transform:uppercase;color:#161616}.ds-head i{font:700 13px/20px 'Barlow Condensed', 'Arial Narrow', sans-serif;font-style:normal;min-width:20px;height:20px;border-radius:10px;background:#D7261E;color:#fff;text-align:center}.ds-head em{margin-left:auto;font:400 13px/1 'Barlow', system-ui, sans-serif;font-style:normal;color:#62605C}"
+    },
+    {
+      "name": "Dose Row with Pen Ring",
+      "kind": "custom",
+      "refersTo": "take-pill",
+      "description": "Time column, the person's marker disc, medicine in blue, their name in marker ink, a status pill; missed doses get the red pen ring.",
+      "html": "<div class=\"ds-dose\"><div class=\"ds-dose__t\">8:00<small>AM</small></div><i class=\"ds-disc ds-disc--teal\"></i><div class=\"ds-dose__m\"><b>Telmisartan 40 mg</b><span><em class=\"ds-who\">Appa</em></span></div><div class=\"ds-ring\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\" stroke-linecap=\"round\"><path d=\"M6 6l12 12M18 6L6 18\"/></svg>MISSED<svg class=\"ds-ring__o\" viewBox=\"0 0 100 40\" preserveAspectRatio=\"none\"><path d=\"M86 7C66 0 22 1 8 12C-3 22 18 38 52 37C84 36 100 25 96 14C93 6 77 2 58 4\" fill=\"none\" stroke=\"#D7261E\" stroke-width=\"1.7\" vector-effect=\"non-scaling-stroke\" stroke-linecap=\"round\"/></svg></div></div><div class=\"ds-dose\"><div class=\"ds-dose__t\">9:00<small>PM</small></div><div class=\"ds-dose__m\"><b>Atorvastatin 10 mg</b><span>Due now</span></div><button class=\"ds-take\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M4.5 12.5l4.8 4.6L19.5 6.8\"/></svg>Take</button></div>",
+      "css": ".ds-dose{display:flex;align-items:center;width:340px;min-height:60px;border-bottom:1px solid #E4E1DC}.ds-dose__t{width:64px;align-self:stretch;display:flex;align-items:center;border-right:1px solid #E4E1DC;font:600 17px/1 'Barlow Condensed', 'Arial Narrow', sans-serif;color:#161616;font-variant-numeric:tabular-nums}.ds-dose__t small{font:500 12px/1 'Barlow Condensed', 'Arial Narrow', sans-serif;color:#62605C;margin-left:3px}.ds-dose__m{flex:1;padding:8px 12px;display:flex;flex-direction:column;gap:2px}.ds-dose__m b{font:600 16px/1.2 'Barlow', system-ui, sans-serif;color:#1F4FA8}.ds-dose__m span{font:400 13px/1.3 'Barlow', system-ui, sans-serif;color:#62605C}.ds-ring{position:relative;display:inline-flex;align-items:center;gap:4px;padding:6px 8px;margin-right:4px;color:#D7261E;font:700 14px/1 'Barlow Condensed', 'Arial Narrow', sans-serif;letter-spacing:1.2px}.ds-ring__o{position:absolute;inset:-4px;width:calc(100% + 8px);height:calc(100% + 8px);pointer-events:none}.ds-take{display:inline-flex;align-items:center;gap:6px;height:36px;min-width:76px;padding:0 12px;border:0;border-radius:18px;background:#1F4FA8;color:#fff;font:600 15px/1 'Barlow', system-ui, sans-serif;cursor:pointer}.ds-take:active{transform:scale(.96)}.ds-take:focus-visible{outline:2px solid #161616;outline-offset:2px}.ds-disc{width:38px;height:38px;border-radius:19px;margin-left:12px;flex:none}.ds-disc--teal{background:#D4F2EC}.ds-who{font-style:normal;font-weight:600;color:#0D6B5E}"
+    },
+    {
+      "name": "Date Strip",
+      "kind": "nav",
+      "refersTo": "date-cell-selected",
+      "description": "Seven ruled day cells; the selected day inked, Sundays red, today underlined.",
+      "html": "<div class=\"ds-strip\"><button class=\"ds-day\"><small>Fri</small><b>4</b></button><button class=\"ds-day\"><small>Sat</small><b>5</b></button><button class=\"ds-day ds-day--on ds-day--sun\"><small>Sun</small><b>6</b></button><button class=\"ds-day\"><small>Mon</small><b>7</b></button><button class=\"ds-day\"><small>Tue</small><b>8</b></button><button class=\"ds-day\"><small>Wed</small><b>9</b></button><button class=\"ds-day\"><small>Thu</small><b>10</b></button></div>",
+      "css": ".ds-strip{display:flex;width:340px;border-bottom:1px solid #161616}.ds-day{flex:1;height:62px;display:flex;flex-direction:column;align-items:center;justify-content:center;border:0;border-left:1px solid #E4E1DC;background:transparent;color:#161616;cursor:pointer}.ds-day:first-child{border-left:0}.ds-day small{font:600 11px/1 'Barlow Condensed', 'Arial Narrow', sans-serif;letter-spacing:1.3px;text-transform:uppercase;color:#62605C}.ds-day b{font:700 27px/30px 'Barlow Condensed', 'Arial Narrow', sans-serif}.ds-day--sun,.ds-day--sun small{color:#D7261E}.ds-day:hover{background:#F4F3F1}.ds-day--on,.ds-day--on:hover{background:#161616;color:#fff}.ds-day--on small{color:#fff}.ds-day:focus-visible{outline:2px solid #1F4FA8;outline-offset:-2px}"
+    },
+    {
+      "name": "Tab Bar",
+      "kind": "nav",
+      "refersTo": "button-primary",
+      "description": "Four line-icon tabs over a hairline; the active tab sits in a blue-tint pill.",
+      "html": "<nav class=\"ds-tabs\"><a class=\"ds-tab ds-tab--on\"><svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\"><rect x=\"3.5\" y=\"5\" width=\"17\" height=\"15.5\" rx=\"1.5\"/><path d=\"M3.5 9.5h17M8 3v4M16 3v4M10 14.5h4\"/></svg>Today</a><a class=\"ds-tab\"><svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\"><circle cx=\"9\" cy=\"8\" r=\"3.2\"/><path d=\"M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6\"/><circle cx=\"16.8\" cy=\"9\" r=\"2.5\"/><path d=\"M16 14.1c2.9.2 5 2.4 5 5.9\"/></svg>Family</a><a class=\"ds-tab\"><svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linejoin=\"round\"><path d=\"M6 3h8l4 4v14H6z\"/><path d=\"M14 3v4h4M9 12h6M9 16h6\"/></svg>Reports</a><a class=\"ds-tab\"><svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\"><path d=\"M4 7h10M18 7h2M4 17h4M12 17h8\"/><circle cx=\"16\" cy=\"7\" r=\"2\"/><circle cx=\"10\" cy=\"17\" r=\"2\"/></svg>Settings</a></nav>",
+      "css": ".ds-tabs{display:flex;width:360px;border-top:1px solid #E4E1DC;padding:8px 0;background:#fff}.ds-tab{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;font:500 11.5px/1 'Barlow', system-ui, sans-serif;color:#62605C;cursor:pointer;text-decoration:none}.ds-tab svg{width:60px;height:32px;padding:4px 18px;border-radius:16px;box-sizing:border-box}.ds-tab:hover{color:#161616}.ds-tab--on{color:#1F4FA8;font-weight:700}.ds-tab--on svg{background:#E8EEF9}"
+    },
+    {
+      "name": "Slot Band",
+      "kind": "custom",
+      "refersTo": "slot-head",
+      "description": "A part of the day as a tinted band: its light, its name in tracked caps, a tally, all in the band's ink.",
+      "html": "<div class=\"ds-slot\"><span class=\"ds-slot__sun\"></span><b>Morning</b><em>2 of 3 taken</em></div>",
+      "css": ".ds-slot{display:flex;align-items:center;gap:10px;width:340px;min-height:48px;padding:0 12px;border-radius:16px;background:#FFF1CC;color:#7A4A00}.ds-slot__sun{width:28px;height:28px;border-radius:14px;background:radial-gradient(circle at 50% 60%,#FFC83D 0 45%,#FF8A3D 46% 60%,transparent 61%)}.ds-slot b{font:700 15px/1 'Barlow Condensed', 'Arial Narrow', sans-serif;letter-spacing:2px;text-transform:uppercase}.ds-slot em{margin-left:auto;font:500 13px/1 'Barlow', system-ui, sans-serif;font-style:normal}"
+    },
+    {
+      "name": "Status Pills",
+      "kind": "chip",
+      "refersTo": "status-taken",
+      "description": "Glyph plus word on a tint: Taken green, Later and Skipped on paper.",
+      "html": "<div class=\"ds-pills\"><span class=\"ds-pill ds-pill--taken\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M4.5 12.5l4.8 4.6L19.5 6.8\"/></svg>Taken</span><span class=\"ds-pill ds-pill--later\">Later</span></div>",
+      "css": ".ds-pills{display:flex;gap:8px}.ds-pill{display:inline-flex;align-items:center;gap:4px;height:28px;padding:0 10px;border-radius:999px;font:700 14px/1 'Barlow Condensed', 'Arial Narrow', sans-serif;letter-spacing:1px;text-transform:uppercase}.ds-pill--taken{background:#DDF3E4;color:#18723F}.ds-pill--later{background:#F4F3F1;color:#62605C}"
+    },
+    {
+      "name": "Tear-off Leaf",
+      "kind": "custom",
+      "refersTo": "tear-off-leaf",
+      "description": "The calendar leaf heading every dated page: red month band with binding holes over the numeral.",
+      "html": "<div class=\"ds-leaf\"><div class=\"ds-leaf__band\"><i></i><i></i>Dec</div><b>6</b><small>Sun</small></div>",
+      "css": ".ds-leaf{width:92px;border:1px solid #E4E1DC;border-radius:16px;background:#fff;box-shadow:0 4px 10px rgba(22,22,22,.1);text-align:center;overflow:hidden}.ds-leaf__band{position:relative;height:28px;background:#D7261E;color:#fff;font:700 14px/34px 'Barlow Condensed', 'Arial Narrow', sans-serif;letter-spacing:2px;text-transform:uppercase}.ds-leaf__band i{position:absolute;top:5px;width:7px;height:7px;border-radius:4px;background:rgba(255,255,255,.85)}.ds-leaf__band i:first-child{left:22px}.ds-leaf__band i:last-child{right:22px}.ds-leaf b{display:block;font:800 60px/64px 'Barlow Condensed', 'Arial Narrow', sans-serif;color:#D7261E}.ds-leaf small{display:block;margin-bottom:8px;font:600 12px/1 'Barlow Condensed', 'Arial Narrow', sans-serif;letter-spacing:1.6px;text-transform:uppercase;color:#D7261E}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Family Wall Calendar",
+    "overview": "**Creative North Star: \"The Family Wall Calendar\"**\n\nFamilyHealth is the calendar that hangs in the kitchen, the one everyone in the house writes on. Each dated screen is headed by a tear-off leaf: a red month band with two binding holes over a big condensed numeral. Below it, ruled entries are filled in with a ballpoint pen. A missed dose gets circled by hand in red pen, the way a parent would mark it on the real thing.\n\nIt is a family calendar, so it is marked up in many colours. Every person writes in their own marker colour, and their 3D portrait sits on a disc of it everywhere they appear: a caregiver can tell Amma's rows from Appa's before reading a word. Each part of the day has its own light, as a tinted band with a 3D sunrise, sun, sunset or moon. Status keeps fixed inks: blue for what you can act on, green for done, saffron for watch, red for urgent.\n\nStructure still comes from rules and hairlines, not card stacks. Tints are reserved for things that are one thing: a person's header, a part of the day, the next dose, a tally. Dark mode is the same calendar at night, with its own deep tints and lifted inks rather than an inversion.",
+    "keyCharacteristics": [
+      "A tear-off calendar leaf heads every dated page; the selected day in the strip is inked solid black.",
+      "Every person has a marker colour and a 3D portrait, used on every screen they appear on.",
+      "Parts of the day are tinted bands with their own sun or moon.",
+      "Blue means \"tap to act\"; green means done; saffron means watch; red means urgent or Sunday.",
+      "Status is always a word plus a drawn glyph, never colour alone.",
+      "Every date, time and count is chosen by tapping, never typed."
+    ],
+    "rules": [
+      {
+        "name": "The Inks Have Jobs Rule",
+        "body": "Blue acts, green is done, saffron watches, red is urgent or Sunday. Marker colours name people; lights name parts of the day. No colour does two of these jobs.",
+        "section": "colors"
+      },
+      {
+        "name": "The Not By Colour Alone Rule",
+        "body": "Every state that has a colour also has a word and a drawn glyph: Taken with a check, Missed with a cross inside a pen ring, Later with a clock.",
+        "section": "colors"
+      },
+      {
+        "name": "The Tabular Rule",
+        "body": "Times, counts and dates always use tabular figures so columns line up.",
+        "section": "typography"
+      },
+      {
+        "name": "The Member Scale Rule",
+        "body": "Member Mode multiplies every text role by 1.4 and raises touch targets to 64pt; rows drop their small pictures so names keep their width.",
+        "section": "typography"
+      },
+      {
+        "name": "The Ledger Rule",
+        "body": "Lists are ruled lines on the page. Tints belong to things that are one thing (a person's header, a part of the day, the next dose, a tally), never to every row.",
+        "section": "layout"
+      },
+      {
+        "name": "The Paper Rule",
+        "body": "If it is part of the calendar page, it is flat. Only the tear-off leaf and sheets laid over the page may separate from it.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** head any screen about a day with the tear-off leaf and keep the selected day inked black.",
+      "**Do** show each person with their portrait and marker colour wherever they appear.",
+      "**Do** write medicine names in Ballpoint Blue and keep blue for things a person wrote or can tap.",
+      "**Do** pair every status colour with a word and a drawn glyph.",
+      "**Do** use chips, steppers and the month-page picker for every date, time, day and count.",
+      "**Do** scale type by 1.4 and targets to 64pt in Member Mode."
+    ],
+    "donts": [
+      "**Don't** tint every row or stack content in cards; tints are for a person, a part of the day, the next dose or a tally.",
+      "**Don't** put a small label above a heading; section heads sit on their own rule.",
+      "**Don't** use 3D pictures or emoji characters as controls; controls use the single-stroke icon set.",
+      "**Don't** let a marker colour carry status, or a status ink identify a person.",
+      "**Don't** set text in saffron, or grey text on a tinted surface; use the surface's own ink.",
+      "**Don't** ask anyone to type a date in YYYY-MM-DD."
+    ]
+  }
+}

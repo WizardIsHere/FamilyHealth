@@ -5,12 +5,14 @@ import path from "node:path";
 import { UploadReportInput } from "@familyhealth/shared";
 import type { LabReportDto, LabFlag } from "@familyhealth/shared";
 import { prisma } from "./db.js";
-import { requireAuth, requireMemberRole } from "./middleware.js";
-import { extractLabResults, summarizeLabResults } from "./gemini.js";
+import { requireAuth, requireMemberRole, checkMemberAccess } from "./middleware.js";
+import { extractLabResults, summarizeLabResults, MODEL } from "./gemini.js";
+import { computeFlag, normalizeTestName } from "./lib/lab.js";
+import { detectFileType, MIME } from "./lib/files.js";
 
 // ponytail: local disk instead of the S3 bucket PLAN.md specs — no cloud creds in dev.
 // Swap writeFile/readFile below for S3 PutObject/presigned-GET when deploying.
-const UPLOAD_DIR = path.join(import.meta.dirname, "..", "uploads");
+export const UPLOAD_DIR = path.join(import.meta.dirname, "..", "uploads");
 
 export const reportsRouter = Router();
 reportsRouter.use(requireAuth);
@@ -32,20 +34,25 @@ reportsRouter.post(
   "/members/:memberId/reports",
   requireMemberRole("ADMIN", "CAREGIVER"),
   async (req, res) => {
+    // The public demo never stores strangers' medical photos or sends them to Gemini.
+    if (process.env.DEMO_MODE === "1") return res.status(403).json({ error: "Uploading reports is turned off in this demo" });
     const input = UploadReportInput.safeParse(req.body);
     if (!input.success) return res.status(400).json({ error: input.error.issues[0].message });
 
-    const ext = input.data.fileType === "pdf" ? "pdf" : "jpg";
-    const fileKey = `${randomUUID()}.${ext}`;
+    const buf = Buffer.from(input.data.fileBase64, "base64");
+    // Trust the bytes, not the client's claim about the type.
+    const detected = detectFileType(buf);
+    if (!detected) return res.status(400).json({ error: "Only PDF, JPEG or PNG files are supported" });
+    const fileKey = `${randomUUID()}.${detected === "jpeg" ? "jpg" : detected}`;
     await mkdir(UPLOAD_DIR, { recursive: true });
-    await writeFile(path.join(UPLOAD_DIR, fileKey), Buffer.from(input.data.fileBase64, "base64"));
+    await writeFile(path.join(UPLOAD_DIR, fileKey), buf, { mode: 0o600 });
 
     const report = await prisma.labReport.create({
       data: {
         memberId: String(req.params.memberId),
         uploadedBy: req.userId,
         fileKey,
-        fileType: input.data.fileType,
+        fileType: detected === "pdf" ? "pdf" : "image",
         status: "UPLOADED",
       },
     });
@@ -55,7 +62,7 @@ reportsRouter.post(
   }
 );
 
-// Pure SQL over LabResult, grouped by test name — no AI involved.
+// Grouped by normalized test name ("HbA1c" == "Hb A1c"), ordered by report date.
 reportsRouter.get(
   "/members/:memberId/trends",
   requireMemberRole("ADMIN", "CAREGIVER", "MEMBER"),
@@ -63,19 +70,18 @@ reportsRouter.get(
     const results = await prisma.labResult.findMany({
       where: { report: { memberId: String(req.params.memberId), status: "READY" }, valueNum: { not: null } },
       include: { report: true },
-      orderBy: { report: { createdAt: "asc" } },
     });
-    const byTest = new Map<string, { date: string; value: number; unit: string | null }[]>();
+    const dateOf = (r: (typeof results)[number]) => r.report.reportDate ?? r.report.createdAt;
+    results.sort((a, b) => dateOf(a).getTime() - dateOf(b).getTime());
+
+    const byTest = new Map<string, { testName: string; points: { date: string; value: number; unit: string | null }[] }>();
     for (const r of results) {
-      const points = byTest.get(r.testName) ?? [];
-      points.push({
-        date: r.report.reportDate?.toISOString().slice(0, 10) ?? r.report.createdAt.toISOString().slice(0, 10),
-        value: r.valueNum as number,
-        unit: r.unit,
-      });
-      byTest.set(r.testName, points);
+      const key = normalizeTestName(r.testName);
+      const series = byTest.get(key) ?? { testName: r.testName, points: [] };
+      series.points.push({ date: dateOf(r).toISOString().slice(0, 10), value: r.valueNum as number, unit: r.unit });
+      byTest.set(key, series);
     }
-    res.json(Array.from(byTest, ([testName, points]) => ({ testName, points })));
+    res.json(Array.from(byTest.values()));
   }
 );
 
@@ -85,12 +91,16 @@ reportsRouter.get("/reports/:id", async (req, res) => {
     include: { results: true, aiSummary: true, member: true },
   });
   if (!report) return res.status(404).json({ error: "Report not found" });
-  const membership = await prisma.membership.findUnique({
-    where: { userId_familyId: { userId: req.userId, familyId: report.member.familyId } },
-  });
-  if (!membership) return res.status(403).json({ error: "You don't have access to this family" });
+  const access = await checkMemberAccess(req.userId, report.memberId, ["ADMIN", "CAREGIVER", "MEMBER"]);
+  if (!access.ok) return res.status(access.status).json({ error: access.error });
   res.json(toReportDto(report));
 });
+
+// On boot, re-run any report left UPLOADED/PROCESSING by a crash or restart.
+export async function resumePendingReports() {
+  const stuck = await prisma.labReport.findMany({ where: { status: { in: ["UPLOADED", "PROCESSING"] } }, select: { id: true } });
+  for (const { id } of stuck) analyzeReport(id).catch((err) => console.error("resume failed", id, err));
+}
 
 async function analyzeReport(reportId: string) {
   const report = await prisma.labReport.findUniqueOrThrow({ where: { id: reportId }, include: { member: true } });
@@ -98,7 +108,8 @@ async function analyzeReport(reportId: string) {
 
   try {
     const fileBase64 = (await readFile(path.join(UPLOAD_DIR, report.fileKey))).toString("base64");
-    const mimeType = report.fileType === "pdf" ? "application/pdf" : "image/jpeg";
+    const ext = path.extname(report.fileKey).slice(1);
+    const mimeType = MIME[ext === "pdf" ? "pdf" : ext === "png" ? "png" : "jpeg"];
     const extraction = await extractLabResults(fileBase64, mimeType);
 
     const results = extraction.results.map((r) => ({
@@ -124,7 +135,7 @@ async function analyzeReport(reportId: string) {
 
     await prisma.$transaction([
       prisma.labResult.createMany({ data: results.map((r) => ({ ...r, reportId })) }),
-      prisma.aiSummary.create({ data: { reportId, summaryText, model: "gemini-2.5-flash" } }),
+      prisma.aiSummary.create({ data: { reportId, summaryText, model: MODEL } }),
       prisma.labReport.update({
         where: { id: reportId },
         data: { status: "READY", reportDate: extraction.report_date ? new Date(extraction.report_date) : undefined },
@@ -134,14 +145,6 @@ async function analyzeReport(reportId: string) {
     console.error("analyzeReport failed", reportId, err);
     await prisma.labReport.update({ where: { id: reportId }, data: { status: "FAILED" } });
   }
-}
-
-// Deterministic, not AI: flag is computed from the numeric value vs. reference range.
-function computeFlag(value: number | null, low: number | null, high: number | null): LabFlag {
-  if (value === null || (low === null && high === null)) return "NORMAL";
-  if (low !== null && value < low) return value < low * 0.7 ? "CRITICAL" : "LOW";
-  if (high !== null && value > high) return value > high * 1.3 ? "CRITICAL" : "HIGH";
-  return "NORMAL";
 }
 
 type ReportRow = {

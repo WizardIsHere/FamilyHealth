@@ -1,0 +1,133 @@
+import { useEffect } from "react";
+import { View, Text, Pressable, RefreshControl, useWindowDimensions } from "react-native";
+import { router, useLocalSearchParams } from "expo-router";
+import { useMemberDoses, useMember, useDoseAction } from "../api/hooks";
+import { useSession } from "../stores/session";
+import { useTheme } from "../theme/useTheme";
+import { space, slotHues, memberTouch } from "../theme/tokens";
+import { todayDay, clock, dayParts, slotOf, WEEKDAYS, MONTHS } from "../lib/dates";
+import { DoseRow, doseState } from "../components/rows";
+import { Art, formArt } from "../components/Art";
+import { TearOffLeaf } from "../components/calendar";
+import { Screen, SectionHead, T, Button, SkeletonRows, ErrorRetry, EmptyState } from "../ui";
+
+/** Display size that keeps the longest word of a medicine name on one line inside the next-dose card. */
+function nameSize(name: string, screenWidth: number) {
+  const inner = Math.min(screenWidth, 640) - space(5) * 4; // page gutters + card padding
+  const longest = Math.max(...name.split(/\s+/).map((w) => w.length), 1);
+  return Math.max(32, Math.min(56, Math.floor(inner / (longest * 0.6))));
+}
+
+function greeting() {
+  const h = new Date().getHours();
+  return h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
+}
+
+// Member Mode: one person, today only, large type, one big button per dose.
+export default function MemberMode() {
+  const params = useLocalSearchParams<{ memberId?: string }>();
+  const { memberModeId, setMemberMode } = useSession();
+  const memberId = params.memberId ?? memberModeId ?? undefined;
+  const { t, font, dark } = useTheme();
+  const today = todayDay();
+  const { member } = useMember(memberId);
+  const doses = useMemberDoses(memberId, today);
+  const act = useDoseAction();
+  const { width } = useWindowDimensions();
+
+  // Keep "due now" honest while the phone sits on the table.
+  useEffect(() => {
+    const id = setInterval(() => doses.refetch(), 60_000);
+    return () => clearInterval(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [memberId]);
+
+  const list = doses.data ?? [];
+  const next = list.find((d) => doseState(d) === "PENDING") ?? list.find((d) => doseState(d) === "UPCOMING");
+  const taken = list.filter((d) => d.status === "TAKEN").length;
+  const { m, dow } = dayParts(today);
+  const first = member?.name.split(" ")[0] ?? "";
+  const sh = next ? slotHues[slotOf(next.dueAt)][dark ? "dark" : "light"] : null;
+
+  const exit = () => {
+    setMemberMode(false);
+    router.replace("/today");
+  };
+
+  return (
+    <Screen refreshControl={<RefreshControl refreshing={doses.isRefetching} onRefresh={() => doses.refetch()} tintColor={t.ink} />}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: space(4), paddingTop: space(3), paddingBottom: space(2) }}>
+        <TearOffLeaf day={today} width={104} />
+        <View style={{ flex: 1 }}>
+          <T v="title" numberOfLines={3}>{`${greeting()}${first ? `, ${first}` : ""}`}</T>
+          <Text style={{ fontFamily: font.cSemibold, fontSize: 20, letterSpacing: 2, color: dow === 0 ? t.red : t.inkMuted, textTransform: "uppercase", marginTop: 4 }}>
+            {`${WEEKDAYS[dow]}, ${MONTHS[m]}`}
+          </Text>
+        </View>
+      </View>
+
+      {doses.isPending ? (
+        <SkeletonRows rows={3} />
+      ) : doses.isError ? (
+        <ErrorRetry onRetry={() => doses.refetch()} />
+      ) : list.length === 0 ? (
+        <EmptyState art="pill" title="No medicines today" text="When your family adds your medicines, they will show here." />
+      ) : (
+        <>
+          {next && sh ? (
+            <View accessibilityLiveRegion="polite" style={{ marginTop: space(4), padding: space(5), borderRadius: 28, backgroundColor: sh.tint }}>
+              <Text accessibilityRole="header" style={{ fontFamily: font.cBold, fontSize: 22, letterSpacing: 2.4, textTransform: "uppercase", color: sh.ink }}>
+                {doseState(next) === "PENDING" ? "Take now" : "Next medicine"}
+              </Text>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: space(3) }}>
+                <Text style={{ flex: 1, fontFamily: font.cBold, fontSize: 64, lineHeight: 68, color: t.ink, marginTop: space(2), fontVariant: ["tabular-nums"] }}>
+                  {clock(next.dueAt).time}
+                  <Text style={{ fontSize: 28, color: sh.ink }}>{` ${clock(next.dueAt).meridiem}`}</Text>
+                </Text>
+                <Art name={formArt(next.form)} size={84} />
+              </View>
+              <T v="display" color={t.blue} style={{ fontFamily: font.bold, fontSize: nameSize(next.medicationName, width), lineHeight: Math.round(nameSize(next.medicationName, width) * 1.1) }}>{next.medicationName}</T>
+              <T style={{ marginTop: space(1) }} color={sh.ink}>
+                {[next.strength, next.quantity && next.quantity > 1 ? `${next.quantity} tablets` : "1 tablet"].filter(Boolean).join(", ")}
+              </T>
+              {doseState(next) === "PENDING" ? (
+                <Button
+                  label="I took it"
+                  icon="check"
+                  big
+                  loading={act.isPending && act.variables?.id === next.id}
+                  onPress={() => act.mutate({ id: next.id, action: "take" })}
+                />
+              ) : (
+                <T color={sh.ink} style={{ marginTop: space(3) }}>Nothing to take right now. This page will show the button when it is time.</T>
+              )}
+            </View>
+          ) : (
+            <View style={{ marginTop: space(4), padding: space(5), flexDirection: "row", gap: space(4), alignItems: "center", borderRadius: 28, backgroundColor: t.greenTint }}>
+              <Art name="party_popper" size={72} />
+              <T v="title" style={{ flex: 1 }}>Nothing left to take today</T>
+            </View>
+          )}
+
+          <SectionHead title="Today" meta={`${taken} of ${list.length} taken`} />
+          {list.map((dose) => (
+            <DoseRow key={dose.id} dose={dose} />
+          ))}
+        </>
+      )}
+
+      <Pressable
+        onLongPress={exit}
+        delayLongPress={1200}
+        accessibilityRole="button"
+        accessibilityLabel="Exit Member Mode"
+        accessibilityHint="Press and hold for one second"
+        accessibilityActions={[{ name: "activate", label: "Exit Member Mode" }]}
+        onAccessibilityAction={exit}
+        style={({ pressed }) => ({ marginTop: space(12), minHeight: memberTouch, alignItems: "center", justifyContent: "center", borderTopWidth: 1, borderColor: t.rule, opacity: pressed ? 0.5 : 1 })}
+      >
+        <T v="small" muted>Family member? Press and hold here to exit Member Mode</T>
+      </Pressable>
+    </Screen>
+  );
+}

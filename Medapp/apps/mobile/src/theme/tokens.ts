@@ -1,77 +1,156 @@
-// Palette: Indigo + Emerald — modern, premium, trustworthy (the health/fintech-adjacent
-// direction users actually responded to, after warm terracotta/orange read as off-brand
-// for a health app). Indigo is the one interactive accent; green/amber/red are
-// semantic-only (dose/lab/vaccine status), never decorative, and status is always
-// icon + text label, never color alone.
-export const color = {
-  light: {
-    bg: "#FAFAFA",
-    surface: "#FFFFFF",
-    text: "#18181B",
-    textMuted: "#71717A",
-    border: "#E4E4E7",
-    accent: "#4F46E5",
-    accentText: "#FFFFFF",
-    secondary: "#059669",
-    secondaryText: "#FFFFFF",
-    danger: "#DC2626",
-    warning: "#D97706",
-    success: "#059669",
-  },
-  dark: {
-    bg: "#121214",
-    surface: "#1C1C1F",
-    text: "#F4F4F5",
-    textMuted: "#A1A1AA",
-    border: "#2E2E33",
-    accent: "#818CF8",
-    accentText: "#1E1B4B",
-    secondary: "#34D399",
-    secondaryText: "#042F2E",
-    danger: "#F87171",
-    warning: "#FBBF24",
-    success: "#34D399",
-  },
+// Wall Calendar world: a family calendar on an Indian kitchen wall, marked up by
+// everyone in the house. Print black and Sunday red on calendar white; the primary
+// action in ballpoint blue; almanac saffron for attention; green when a dose is taken.
+// Each person writes in their own marker colour, and each part of the day has its own
+// tint. Status is always a drawn glyph plus a word, never colour alone.
+
+export type Theme = {
+  paper: string; // ground
+  paperSunk: string; // inputs, sheets' inner wells
+  ink: string; // primary text, rules
+  inkMuted: string; // secondary text
+  placeholder: string; // example text inside empty fields; lighter than any real value
+  rule: string; // hairlines
+  red: string; // urgent, missed, Sundays
+  redTint: string;
+  blue: string; // entries + primary action
+  blueTint: string;
+  onBlue: string;
+  saffron: string; // attention
+  saffronTint: string;
+  onSaffron: string;
+  green: string; // taken, done, in range
+  greenTint: string;
+  scrim: string;
+  shadow: string;
 };
 
-export type Theme = typeof color.light;
+const light: Theme = {
+  paper: "#FFFFFF",
+  paperSunk: "#F4F3F1",
+  ink: "#161616",
+  inkMuted: "#62605C",
+  placeholder: "#A19E98",
+  rule: "#E4E1DC",
+  red: "#D7261E",
+  redTint: "#FCE8E6",
+  blue: "#1F4FA8",
+  blueTint: "#E8EEF9",
+  onBlue: "#FFFFFF",
+  saffron: "#F0A202",
+  saffronTint: "#FDF1D6",
+  onSaffron: "#161616",
+  green: "#18723F",
+  greenTint: "#DDF3E4",
+  scrim: "rgba(22,22,22,0.45)",
+  shadow: "#161616",
+};
 
-// Member Mode: AAA body-text contrast + 1.4x type scale + darker accent (stronger button contrast).
+// The same calendar read at night: ink ground, paper text, inks lifted for contrast.
+const dark: Theme = {
+  paper: "#141414",
+  paperSunk: "#1E1E1E",
+  ink: "#F2F0EC",
+  inkMuted: "#A9A6A0",
+  placeholder: "#6F6C67",
+  rule: "#2E2D2B",
+  red: "#FF6A5E",
+  redTint: "#3A1C1A",
+  blue: "#93B2FF",
+  blueTint: "#1B2540",
+  onBlue: "#0B1A3A",
+  saffron: "#F5B53A",
+  saffronTint: "#3A2C10",
+  onSaffron: "#161616",
+  green: "#6FD596",
+  greenTint: "#15301F",
+  scrim: "rgba(0,0,0,0.6)",
+  shadow: "#000000",
+};
+
+export const color = { light, dark };
+
+// Member Mode: AAA body contrast, 1.4x type, 64pt primary targets.
 export const memberMode = {
   fontScale: 1.4,
-  light: { ...color.light, text: "#000000", textMuted: "#27272A", border: "#7A7A7A", accent: "#3730A3" },
-  dark: { ...color.dark, text: "#FFFFFF", textMuted: "#E4E4E7", border: "#8A8A8A", accent: "#A5B4FC", accentText: "#1E1B4B" },
+  light: { ...light, inkMuted: "#3B3A37", rule: "#BDBAB4", blue: "#163C85", green: "#17683A" },
+  dark: { ...dark, inkMuted: "#D6D3CD", rule: "#55524D" },
 };
 
-// Lexend for headings (researched for reading proficiency — matters for Member Mode's
-// older users), Source Sans 3 for body copy.
 export const font = {
-  regular: "SourceSans3_400Regular",
-  medium: "SourceSans3_500Medium",
-  semibold: "SourceSans3_600SemiBold",
-  bold: "SourceSans3_700Bold",
-  heading: "Lexend_700Bold",
-  headingSemibold: "Lexend_600SemiBold",
+  regular: "Barlow_400Regular",
+  medium: "Barlow_500Medium",
+  semibold: "Barlow_600SemiBold",
+  bold: "Barlow_700Bold",
+  // Condensed: numerals, dates, tracked caps headings, status words
+  cMedium: "BarlowCondensed_500Medium",
+  cSemibold: "BarlowCondensed_600SemiBold",
+  cBold: "BarlowCondensed_700Bold",
+  cBlack: "BarlowCondensed_800ExtraBold",
 };
 
-export const radius = { card: 16, pill: 999 };
-export const space = (n: number) => n * 4;
-export const minTouch = 44;
+// One type family, strict scale steps (the specimen's discipline).
+export const type = {
+  numeral: 112, // the calendar date
+  display: 40, // big counts and member-mode time
+  title: 26,
+  heading: 14, // tracked condensed caps section heads
+  body: 16,
+  small: 13,
+  caption: 11,
+};
 
-// Subtle elevation so cards read as raised surfaces, not flat outlines.
-export const shadow = {
-  card: {
-    shadowColor: "#18181B",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.06,
-    shadowRadius: 8,
-    elevation: 2,
-  },
-  raised: {
-    shadowColor: "#18181B",
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.12,
-    shadowRadius: 16,
-    elevation: 6,
-  },
+// 8pt cell grid; space(1) = 4 for hairline tweaks, space(2) = one cell.
+export const space = (n: number) => n * 4;
+export const gutter = 20;
+export const radius = { input: 10, card: 16, sheet: 20, pill: 999 };
+export const minTouch = 44;
+export const memberTouch = 64;
+
+// Marker colours, one per person in the family (assigned in family order). The tint
+// sits behind their 3D portrait; the ink writes their name and passes 4.5:1 on paper
+// and on its own tint. They identify people only; status keeps its own glyphs and words.
+export type Hue = { tint: string; ink: string };
+export const memberHues: { light: Hue[]; dark: Hue[] } = {
+  light: [
+    { tint: "#FFE3DC", ink: "#A93A1F" }, // coral
+    { tint: "#D4F2EC", ink: "#0D6B5E" }, // teal
+    { tint: "#E9E1FF", ink: "#5B33B8" }, // violet
+    { tint: "#FFEDC7", ink: "#855300" }, // marigold
+    { tint: "#DAEEFF", ink: "#14609C" }, // sky
+    { tint: "#FFE0EE", ink: "#A42C63" }, // rose
+    { tint: "#E0F3D6", ink: "#386F1C" }, // leaf
+    { tint: "#E2E6F5", ink: "#3E4C8A" }, // indigo
+  ],
+  dark: [
+    { tint: "#3D221C", ink: "#FFA894" },
+    { tint: "#10302B", ink: "#6FD8C6" },
+    { tint: "#2A2142", ink: "#BCA6FF" },
+    { tint: "#3A2A0E", ink: "#F7C661" },
+    { tint: "#132B40", ink: "#8CC8FF" },
+    { tint: "#3D1C2B", ink: "#FF9CC6" },
+    { tint: "#1D3018", ink: "#A3D98A" },
+    { tint: "#1F2440", ink: "#A8B4F0" },
+  ],
+};
+
+// The four parts of the day, each with its own light: sunrise, midday sky, dusk, night.
+export const slotHues: Record<"Morning" | "Afternoon" | "Evening" | "Night", { light: Hue; dark: Hue }> = {
+  Morning: { light: { tint: "#FFF1CC", ink: "#7A4A00" }, dark: { tint: "#3A2C0C", ink: "#F6C65B" } },
+  Afternoon: { light: { tint: "#DDF0FF", ink: "#135A8F" }, dark: { tint: "#12293D", ink: "#8DC6F5" } },
+  Evening: { light: { tint: "#FFE2D3", ink: "#963A17" }, dark: { tint: "#3B2016", ink: "#FFAE8A" } },
+  Night: { light: { tint: "#E5E3FA", ink: "#3F3A99" }, dark: { tint: "#221F45", ink: "#B5B0FF" } },
+};
+
+// Solid tiles behind white line icons on settings and action rows (white passes 4.5:1 on each).
+export const tiles = {
+  blue: "#1F4FA8",
+  violet: "#5B33B8",
+  teal: "#0D6B5E",
+  coral: "#A93A1F",
+  marigold: "#855300",
+  rose: "#A42C63",
+  leaf: "#386F1C",
+  slate: "#4A4F5C",
+  red: "#C42019",
 };

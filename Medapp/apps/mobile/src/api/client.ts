@@ -1,6 +1,6 @@
 import { useSession } from "../stores/session";
 
-const BASE_URL = process.env.EXPO_PUBLIC_API_URL ?? "http://localhost:4000";
+import { BASE_URL } from "../config";
 
 export class ApiError extends Error {
   constructor(public status: number, message: string) {
@@ -28,7 +28,17 @@ async function request<T>(path: string, options: RequestInit = {}, retried = fal
   return body as T;
 }
 
-async function tryRefresh(): Promise<boolean> {
+// Single-flight: refresh tokens rotate (one use), so parallel 401s must share ONE refresh call,
+// otherwise the loser would present a spent token and get the user logged out.
+let refreshing: Promise<boolean> | null = null;
+function tryRefresh(): Promise<boolean> {
+  refreshing ??= doRefresh().finally(() => {
+    refreshing = null;
+  });
+  return refreshing;
+}
+
+async function doRefresh(): Promise<boolean> {
   const { refreshToken, setTokens } = useSession.getState();
   const res = await fetch(BASE_URL + "/auth/refresh", {
     method: "POST",

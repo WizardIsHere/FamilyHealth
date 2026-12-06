@@ -1,0 +1,23 @@
+name: CI
+on:
+  push:
+  pull_request:
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: Medapp
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: Medapp/package-lock.json
+      - run: npm ci
+      - run: npx prisma generate -w apps/api
+      - run: npm run typecheck -w apps/api
+      - run: npm run test:unit -w apps/api
+      - run: npm test -w apps/mobile
+      - run: npx tsc --noEmit -p apps/mobile

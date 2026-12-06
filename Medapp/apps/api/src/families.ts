@@ -1,9 +1,11 @@
 import { Router } from "express";
 import { randomBytes } from "node:crypto";
-import { CreateFamilyInput, CreateMemberInput } from "@familyhealth/shared";
+import { CreateFamilyInput, CreateMemberInput, CreateInviteInput, UpdateMemberInput } from "@familyhealth/shared";
 import { prisma } from "./db.js";
-import { requireAuth, requireFamilyRole } from "./middleware.js";
+import { requireAuth, requireFamilyRole, requireMemberRole } from "./middleware.js";
 import { generateVaccinationsForChild } from "./vaccinations.js";
+import { rateLimit } from "./lib/ratelimit.js";
+import { isValidTimezone } from "./lib/time.js";
 
 export const familiesRouter = Router();
 familiesRouter.use(requireAuth);
@@ -11,14 +13,18 @@ familiesRouter.use(requireAuth);
 familiesRouter.get("/", async (req, res) => {
   const memberships = await prisma.membership.findMany({
     where: { userId: req.userId },
-    include: { family: { include: { members: true } } },
+    include: { family: { include: { members: { orderBy: { id: "asc" } } } } },
   });
   res.json(
     memberships.map((m) => ({
       id: m.family.id,
       name: m.family.name,
       role: m.role,
-      members: m.family.members.map(toMemberDto),
+      myMemberId: m.memberProfileId,
+      // MEMBER-role users only ever see their own profile.
+      members: m.family.members
+        .filter((p) => m.role !== "MEMBER" || p.id === m.memberProfileId)
+        .map(toMemberDto),
     }))
   );
 });
@@ -33,11 +39,11 @@ familiesRouter.post("/", async (req, res) => {
       memberships: { create: { userId: req.userId, role: "ADMIN" } },
     },
   });
-  res.status(201).json({ id: family.id, name: family.name, role: "ADMIN", members: [] });
+  res.status(201).json({ id: family.id, name: family.name, role: "ADMIN", myMemberId: null, members: [] });
 });
 
 familiesRouter.get("/:familyId/members", requireFamilyRole("ADMIN", "CAREGIVER"), async (req, res) => {
-  const members = await prisma.memberProfile.findMany({ where: { familyId: String(req.params.familyId) } });
+  const members = await prisma.memberProfile.findMany({ where: { familyId: String(req.params.familyId) }, orderBy: { id: "asc" } });
   res.json(members.map(toMemberDto));
 });
 
@@ -45,6 +51,8 @@ familiesRouter.post("/:familyId/members", requireFamilyRole("ADMIN"), async (req
   const input = CreateMemberInput.safeParse(req.body);
   if (!input.success) return res.status(400).json({ error: input.error.issues[0].message });
   const dob = new Date(input.data.dob);
+  if (input.data.timezone && !isValidTimezone(input.data.timezone))
+    return res.status(400).json({ error: "Unknown timezone" });
   const member = await prisma.memberProfile.create({
     data: {
       familyId: String(req.params.familyId),
@@ -52,6 +60,8 @@ familiesRouter.post("/:familyId/members", requireFamilyRole("ADMIN"), async (req
       dob,
       sex: input.data.sex,
       relation: input.data.relation,
+      avatarStyle: input.data.avatarStyle,
+      ...(input.data.timezone ? { timezone: input.data.timezone } : {}),
     },
   });
   await generateVaccinationsForChild(member.id, dob);
@@ -59,18 +69,67 @@ familiesRouter.post("/:familyId/members", requireFamilyRole("ADMIN"), async (req
 });
 
 familiesRouter.post("/:familyId/invites", requireFamilyRole("ADMIN"), async (req, res) => {
+  const input = CreateInviteInput.safeParse(req.body ?? {});
+  if (!input.success) return res.status(400).json({ error: input.error.issues[0].message });
+  const familyId = String(req.params.familyId);
+  if (input.data.memberId) {
+    const profile = await prisma.memberProfile.findUnique({
+      where: { id: input.data.memberId },
+      include: { membership: true },
+    });
+    if (!profile || profile.familyId !== familyId) return res.status(404).json({ error: "Member not found" });
+    if (profile.membership) return res.status(409).json({ error: "This member already has a login linked" });
+  }
   const invite = await prisma.invite.create({
     data: {
-      familyId: String(req.params.familyId),
-      code: randomBytes(4).toString("hex").toUpperCase(),
+      familyId,
+      // 80 bits: not brute-forceable even before the rate limit.
+      code: randomBytes(10).toString("hex").toUpperCase(),
+      role: input.data.memberId ? "MEMBER" : "CAREGIVER",
+      memberProfileId: input.data.memberId,
       expiresAt: new Date(Date.now() + 7 * 24 * 3600 * 1000),
     },
   });
   res.status(201).json({ code: invite.code, expiresAt: invite.expiresAt });
 });
 
+// Edit a profile. Only the family's admin changes who someone is.
+export const membersRouter = Router();
+membersRouter.use(requireAuth);
+
+membersRouter.patch("/:memberId", requireMemberRole("ADMIN"), async (req, res) => {
+  const input = UpdateMemberInput.safeParse(req.body ?? {});
+  if (!input.success) return res.status(400).json({ error: input.error.issues[0].message });
+  const memberId = String(req.params.memberId);
+  const before = await prisma.memberProfile.findUniqueOrThrow({ where: { id: memberId } });
+  const dob = input.data.dob ? new Date(input.data.dob) : undefined;
+  const member = await prisma.memberProfile.update({ where: { id: memberId }, data: { ...input.data, dob } });
+
+  // A corrected birth date moves every vaccine not yet given; one that becomes a child's also gets a schedule.
+  if (dob && dob.getTime() !== before.dob.getTime()) {
+    const pending = await prisma.vaccination.findMany({ where: { memberId, givenDate: null } });
+    const any = await prisma.vaccination.count({ where: { memberId } });
+    if (any === 0) await generateVaccinationsForChild(memberId, dob);
+    else if (pending.length) {
+      const weeks = new Map(
+        (await prisma.vaccineSchedule.findMany({ where: { code: { in: pending.map((v) => v.vaccineCode) } } })).map((s) => [s.code, s.dueAgeWeeks])
+      );
+      await prisma.$transaction(
+        pending.map((v) =>
+          prisma.vaccination.update({
+            where: { id: v.id },
+            data: { dueDate: new Date(dob.getTime() + (weeks.get(v.vaccineCode) ?? 0) * 7 * 24 * 3600 * 1000), notifiedAt: null },
+          })
+        )
+      );
+    }
+  }
+  res.json(toMemberDto(member));
+});
+
 export const invitesRouter = Router();
 invitesRouter.use(requireAuth);
+invitesRouter.use(rateLimit({ windowMs: 15 * 60 * 1000, max: 10, key: (req) => `invite:${req.userId}` }));
 
 invitesRouter.post("/:code/accept", async (req, res) => {
   const invite = await prisma.invite.findUnique({ where: { code: String(req.params.code).toUpperCase() } });
@@ -80,12 +139,27 @@ invitesRouter.post("/:code/accept", async (req, res) => {
     where: { userId_familyId: { userId: req.userId, familyId: invite.familyId } },
   });
   if (existing) return res.status(409).json({ error: "You're already in this family" });
-  await prisma.$transaction([
-    prisma.membership.create({
-      data: { userId: req.userId, familyId: invite.familyId, role: invite.role },
-    }),
-    prisma.invite.update({ where: { id: invite.id }, data: { usedBy: req.userId } }),
-  ]);
+
+  const accepted = await prisma
+    .$transaction(async (tx) => {
+      // Claim first: only one concurrent redeemer can flip usedBy from null.
+      const { count } = await tx.invite.updateMany({
+        where: { id: invite.id, usedBy: null, expiresAt: { gt: new Date() } },
+        data: { usedBy: req.userId },
+      });
+      if (count === 0) return false;
+      await tx.membership.create({
+        data: {
+          userId: req.userId,
+          familyId: invite.familyId,
+          role: invite.role,
+          memberProfileId: invite.memberProfileId,
+        },
+      });
+      return true;
+    })
+    .catch(() => false);
+  if (!accepted) return res.status(404).json({ error: "Invite code is invalid or expired" });
   res.json({ familyId: invite.familyId, role: invite.role });
 });
 
@@ -97,9 +171,11 @@ type MemberRow = {
   sex: string;
   relation: string;
   isManaged: boolean;
+  timezone: string;
+  avatarStyle: string | null;
 };
 
-function toMemberDto(m: MemberRow) {
+export function toMemberDto(m: MemberRow) {
   return {
     id: m.id,
     familyId: m.familyId,
@@ -108,5 +184,7 @@ function toMemberDto(m: MemberRow) {
     sex: m.sex,
     relation: m.relation,
     isManaged: m.isManaged,
+    timezone: m.timezone,
+    avatarStyle: m.avatarStyle,
   };
 }

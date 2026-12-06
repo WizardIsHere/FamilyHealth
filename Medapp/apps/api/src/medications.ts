@@ -2,41 +2,42 @@ import { Router, type Request, type Response } from "express";
 import { CreateMedicationInput } from "@familyhealth/shared";
 import type { DoseDto, MedicationDto } from "@familyhealth/shared";
 import { prisma } from "./db.js";
-import { requireAuth, requireMemberRole } from "./middleware.js";
+import { requireAuth, requireMemberRole, checkMemberAccess } from "./middleware.js";
+import { UpdateMedicationInput } from "@familyhealth/shared";
+import { startOfLocalDay, zonedDate, zonedToUtc } from "./lib/time.js";
 
 export const medicationsRouter = Router();
 medicationsRouter.use(requireAuth);
 
 // A dose is "late" (auto-flagged MISSED) once it's this far past due.
-export const MISSED_GRACE_MS = 2 * 3600 * 1000;
+export const MISSED_GRACE_MS = 60 * 60 * 1000;
 
-// Materializes today's DoseLog rows for a member from their active schedules and
-// flags stale PENDING rows as MISSED. Shared by the doses/today endpoint and the
-// background notification check.
+// Materializes DoseLog rows for the next 48h (today + tomorrow in the member's own
+// timezone) from their active schedules and flags stale PENDING rows as MISSED.
+// Shared by the doses/today endpoint and the background notification check.
 export async function materializeAndFlagDoses(memberId: string) {
+  const member = await prisma.memberProfile.findUnique({ where: { id: memberId }, select: { timezone: true } });
+  if (!member) return;
+  const tz = member.timezone;
+
   const schedules = await prisma.doseSchedule.findMany({
     where: { medication: { memberId, active: true } },
-    include: { medication: true },
   });
 
   const now = new Date();
-  const startOfDay = new Date(now);
-  startOfDay.setHours(0, 0, 0, 0);
-  const dow = now.getDay();
-
-  for (const schedule of schedules) {
-    if (schedule.daysOfWeek.length > 0 && !schedule.daysOfWeek.includes(dow)) continue;
-    for (const time of schedule.timesOfDay) {
-      const [h, m] = time.split(":").map(Number);
-      const dueAt = new Date(startOfDay);
-      dueAt.setHours(h, m, 0, 0);
-      await prisma.doseLog.upsert({
-        where: { scheduleId_dueAt: { scheduleId: schedule.id, dueAt } },
-        create: { scheduleId: schedule.id, dueAt },
-        update: {},
-      });
+  const rows: { scheduleId: string; dueAt: Date }[] = [];
+  for (const dayOffset of [0, 1]) {
+    const dayStart = startOfLocalDay(now, tz, dayOffset);
+    const { y, m, d, dow } = zonedDate(new Date(dayStart.getTime() + 12 * 3600 * 1000), tz);
+    for (const schedule of schedules) {
+      if (schedule.daysOfWeek.length > 0 && !schedule.daysOfWeek.includes(dow)) continue;
+      for (const time of schedule.timesOfDay) {
+        const [h, min] = time.split(":").map(Number);
+        rows.push({ scheduleId: schedule.id, dueAt: zonedToUtc(y, m, d, h, min, tz) });
+      }
     }
   }
+  if (rows.length) await prisma.doseLog.createMany({ data: rows, skipDuplicates: true });
 
   await prisma.doseLog.updateMany({
     where: {
@@ -96,13 +97,70 @@ medicationsRouter.post(
   }
 );
 
-medicationsRouter.delete("/medications/:id", async (req, res) => {
+async function loadMedicationFor(req: Request, res: Response, ...allowed: Array<"ADMIN" | "CAREGIVER" | "MEMBER">) {
   const med = await prisma.medication.findUnique({ where: { id: String(req.params.id) } });
-  if (!med) return res.status(404).json({ error: "Medication not found" });
-  await assertMemberRole(req.userId, med.memberId, res, "ADMIN", "CAREGIVER");
-  if (res.headersSent) return;
+  if (!med) {
+    res.status(404).json({ error: "Medication not found" });
+    return null;
+  }
+  const access = await checkMemberAccess(req.userId, med.memberId, allowed);
+  if (!access.ok) {
+    res.status(access.status).json({ error: access.error });
+    return null;
+  }
+  return med;
+}
+
+medicationsRouter.delete("/medications/:id", async (req, res) => {
+  const med = await loadMedicationFor(req, res, "ADMIN", "CAREGIVER");
+  if (!med) return;
   await prisma.medication.update({ where: { id: med.id }, data: { active: false } });
   res.status(204).end();
+});
+
+medicationsRouter.patch("/medications/:id", async (req, res) => {
+  const input = UpdateMedicationInput.safeParse(req.body);
+  if (!input.success) return res.status(400).json({ error: input.error.issues[0].message });
+  const med = await loadMedicationFor(req, res, "ADMIN", "CAREGIVER");
+  if (!med) return;
+  const d = input.data;
+  const schedule = await prisma.doseSchedule.findFirst({ where: { medicationId: med.id } });
+  const scheduleData = {
+    ...(d.timesOfDay ? { timesOfDay: d.timesOfDay } : {}),
+    ...(d.daysOfWeek ? { daysOfWeek: d.daysOfWeek } : {}),
+    ...(d.quantity ? { quantity: d.quantity } : {}),
+  };
+  const updated = await prisma.medication.update({
+    where: { id: med.id },
+    data: {
+      ...(d.name !== undefined ? { name: d.name } : {}),
+      ...(d.strength !== undefined ? { strength: d.strength } : {}),
+      ...(d.form !== undefined ? { form: d.form } : {}),
+      ...(d.instructions !== undefined ? { instructions: d.instructions } : {}),
+      ...(schedule && Object.keys(scheduleData).length
+        ? { schedules: { update: { where: { id: schedule.id }, data: scheduleData } } }
+        : {}),
+      ...(d.pillsRemaining !== undefined || d.refillByDate !== undefined
+        ? {
+            refill: {
+              upsert: {
+                create: {
+                  pillsRemaining: d.pillsRemaining ?? 0,
+                  refillByDate: d.refillByDate ? new Date(d.refillByDate) : undefined,
+                },
+                // Topping up re-arms the low-supply reminder.
+                update: {
+                  ...(d.pillsRemaining !== undefined ? { pillsRemaining: d.pillsRemaining, notifiedAt: null } : {}),
+                  ...(d.refillByDate !== undefined ? { refillByDate: d.refillByDate ? new Date(d.refillByDate) : null } : {}),
+                },
+              },
+            },
+          }
+        : {}),
+    },
+    include: { schedules: true, refill: true },
+  });
+  res.json(toMedicationDto(updated));
 });
 
 // Today's doses for a member: materializes any missing DoseLog rows for today from
@@ -114,11 +172,9 @@ medicationsRouter.get(
     const memberId = String(req.params.memberId);
     await materializeAndFlagDoses(memberId);
 
-    const now = new Date();
-    const startOfDay = new Date(now);
-    startOfDay.setHours(0, 0, 0, 0);
-    const endOfDay = new Date(startOfDay);
-    endOfDay.setDate(endOfDay.getDate() + 1);
+    const member = await prisma.memberProfile.findUniqueOrThrow({ where: { id: memberId }, select: { timezone: true } });
+    const startOfDay = startOfLocalDay(new Date(), member.timezone);
+    const endOfDay = startOfLocalDay(new Date(), member.timezone, 1);
     const doses = await prisma.doseLog.findMany({
       where: { schedule: { medication: { memberId } }, dueAt: { gte: startOfDay, lt: endOfDay } },
       include: { schedule: { include: { medication: true } } },
@@ -139,41 +195,28 @@ medicationsRouter.post("/doses/:id/skip", async (req, res) => {
 async function handleDoseAction(req: Request, res: Response, status: "TAKEN" | "SKIPPED", decrementRefill: boolean) {
   const dose = await prisma.doseLog.findUnique({
     where: { id: String(req.params.id) },
-    include: { schedule: { include: { medication: { include: { refill: true } } } } },
+    include: { schedule: { include: { medication: true } } },
   });
   if (!dose) return res.status(404).json({ error: "Dose not found" });
-  await assertMemberRole(req.userId, dose.schedule.medication.memberId, res, "ADMIN", "CAREGIVER", "MEMBER");
-  if (res.headersSent) return;
+  const access = await checkMemberAccess(req.userId, dose.schedule.medication.memberId, ["ADMIN", "CAREGIVER", "MEMBER"]);
+  if (!access.ok) return res.status(access.status).json({ error: access.error });
 
   await prisma.$transaction(async (tx) => {
-    await tx.doseLog.update({
-      where: { id: dose.id },
+    // Idempotent: a dose already TAKEN is never re-applied (no double refill decrement).
+    const { count } = await tx.doseLog.updateMany({
+      where: { id: dose.id, status: status === "TAKEN" ? { not: "TAKEN" } : { in: ["PENDING", "MISSED"] } },
       data: { status, takenAt: status === "TAKEN" ? new Date() : null },
     });
-    const refill = dose.schedule.medication.refill;
-    if (decrementRefill && refill && refill.pillsRemaining > 0) {
+    if (count === 0 || !decrementRefill) return;
+    const refill = await tx.refill.findUnique({ where: { medicationId: dose.schedule.medicationId } });
+    if (refill) {
       await tx.refill.update({
-        where: { medicationId: dose.schedule.medicationId },
-        data: { pillsRemaining: refill.pillsRemaining - dose.schedule.quantity },
+        where: { medicationId: refill.medicationId },
+        data: { pillsRemaining: Math.max(0, refill.pillsRemaining - dose.schedule.quantity) },
       });
     }
   });
   res.status(204).end();
-}
-
-async function assertMemberRole(
-  userId: string,
-  memberId: string,
-  res: { status: (n: number) => { json: (b: unknown) => void } },
-  ...allowed: Array<"ADMIN" | "CAREGIVER" | "MEMBER">
-) {
-  const member = await prisma.memberProfile.findUnique({ where: { id: memberId } });
-  if (!member) return res.status(404).json({ error: "Member not found" });
-  const membership = await prisma.membership.findUnique({
-    where: { userId_familyId: { userId, familyId: member.familyId } },
-  });
-  if (!membership || !allowed.includes(membership.role))
-    return res.status(403).json({ error: "You don't have access to this family" });
 }
 
 type MedRow = {
@@ -212,7 +255,7 @@ type DoseRow = {
   dueAt: Date;
   takenAt: Date | null;
   status: "PENDING" | "TAKEN" | "MISSED" | "SKIPPED";
-  schedule: { medicationId: string; medication: { name: string; strength: string | null } };
+  schedule: { medicationId: string; medication: { name: string; strength: string | null; form: string | null } };
 };
 
 function toDoseDto(d: DoseRow): DoseDto {
@@ -221,6 +264,7 @@ function toDoseDto(d: DoseRow): DoseDto {
     medicationId: d.schedule.medicationId,
     medicationName: d.schedule.medication.name,
     strength: d.schedule.medication.strength,
+    form: d.schedule.medication.form,
     dueAt: d.dueAt.toISOString(),
     status: d.status,
     takenAt: d.takenAt?.toISOString() ?? null,
