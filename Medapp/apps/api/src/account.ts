@@ -1,9 +1,7 @@
 import { Router } from "express";
 import { prisma } from "./db.js";
-import { rm } from "node:fs/promises";
-import path from "node:path";
 import { requireAuth } from "./middleware.js";
-import { UPLOAD_DIR } from "./reports.js";
+import { deleteReportFiles } from "./lib/storage.js";
 
 export const accountRouter = Router();
 accountRouter.use(requireAuth);
@@ -59,6 +57,6 @@ accountRouter.delete("/", async (req, res) => {
   }
 
   await prisma.user.delete({ where: { id: req.userId } });
-  await Promise.all(fileKeys.map((k) => rm(path.join(UPLOAD_DIR, path.basename(k)), { force: true })));
+  await deleteReportFiles(fileKeys);
   res.status(204).end();
 });

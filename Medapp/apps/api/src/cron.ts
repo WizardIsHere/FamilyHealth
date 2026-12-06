@@ -1,26 +1,45 @@
-import { Router } from "express";
+import { Router, type Request } from "express";
 import { timingSafeEqual } from "node:crypto";
 import { runDoseCheck, runVaccineCheck } from "./notifications.js";
+import { resumePendingReports } from "./reports.js";
+import { sweepRateLimits } from "./lib/ratelimit.js";
 import { resetDemo } from "./demoData.js";
 
-// Vercel Cron calls GET /cron/daily (see vercel.json) with "Authorization: Bearer $CRON_SECRET".
-// On serverless there is no long-lived process for the setInterval timers in index.ts, so the
-// checks run here instead. With DEMO_MODE=1 this also wipes the database and re-seeds the demo.
+// Scheduled work for when the API runs as serverless functions, where there is no
+// long-lived process for the setInterval timers in index.ts. Both routes need
+// "Authorization: Bearer $CRON_SECRET", which Vercel Cron sends on its own.
+//
+//   GET /cron/daily     Vercel Cron, once a day (vercel.json). Vaccine reminders and
+//                       housekeeping; with DEMO_MODE=1 it also resets the public demo.
+//   GET /cron/frequent  Every 5 minutes, from any scheduler (.github/workflows/scheduler.yml,
+//                       or Vercel Cron on a paid plan). Missed-dose and refill alerts, and
+//                       retries reports stuck mid-analysis.
 export const cronRouter = Router();
 
-function authorized(header: string | undefined) {
+function authorized(req: Request) {
   const secret = process.env.CRON_SECRET;
+  const header = req.headers.authorization;
   if (!secret || !header) return false;
   const given = Buffer.from(header);
   const expected = Buffer.from(`Bearer ${secret}`);
   return given.length === expected.length && timingSafeEqual(given, expected);
 }
 
+const STUCK_REPORT_MS = 10 * 60 * 1000;
+
 cronRouter.get("/daily", async (req, res) => {
-  if (!authorized(req.headers.authorization)) return res.sendStatus(401);
+  if (!authorized(req)) return res.sendStatus(401);
   const demo = process.env.DEMO_MODE === "1";
   if (demo) await resetDemo();
   await runVaccineCheck();
   await runDoseCheck();
+  await sweepRateLimits();
   res.json({ ok: true, demoReset: demo });
+});
+
+cronRouter.get("/frequent", async (req, res) => {
+  if (!authorized(req)) return res.sendStatus(401);
+  await runDoseCheck();
+  const reportsRetried = await resumePendingReports(STUCK_REPORT_MS);
+  res.json({ ok: true, reportsRetried });
 });

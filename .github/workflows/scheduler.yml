@@ -1,0 +1,32 @@
+# Calls the API's /cron/frequent every 5 minutes: missed-dose and refill alerts, and
+# retries of lab reports stuck mid-analysis. Vercel's free plan only runs its own cron
+# once a day, and a GitHub schedule is free for this repository.
+#
+# Off until you turn it on:
+#   gh secret set CRON_SECRET            # the same value as CRON_SECRET on the API
+#   gh variable set SCHEDULER_URL --body https://your-api.example.com
+#
+# GitHub may start scheduled runs a few minutes late when it is busy, and pauses them
+# after 60 days without a commit; any other scheduler can call the same URL instead.
+# Don't point it at a free Neon database you also use for the demo: a call every
+# 5 minutes keeps the database awake and uses up its monthly compute allowance.
+name: Scheduler
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: scheduler
+  cancel-in-progress: false
+jobs:
+  frequent:
+    if: vars.SCHEDULER_URL != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Run the 5-minute checks
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          SCHEDULER_URL: ${{ vars.SCHEDULER_URL }}
+        run: curl --fail-with-body --silent --show-error --max-time 240 -H "Authorization: Bearer $CRON_SECRET" "$SCHEDULER_URL/cron/frequent"

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { computeFlag, normalizeTestName, withDisclaimer, DISCLAIMER, sanitizeForPrompt } from "../src/lib/lab.js";
 import { detectFileType } from "../src/lib/files.js";
 import { zonedToUtc, startOfLocalDay, zonedDate, isValidTimezone } from "../src/lib/time.js";
-import { rateLimit } from "../src/lib/ratelimit.js";
+import { rateLimit, failureLimit, memoryStore } from "../src/lib/ratelimit.js";
 
 test("computeFlag: in range, high, low, critical", () => {
   assert.equal(computeFlag(5, 4, 6), "NORMAL");
@@ -63,12 +63,23 @@ test("isValidTimezone", () => {
   assert.ok(!isValidTimezone("Mars/Olympus"));
 });
 
-test("rateLimit blocks after max and returns 429", () => {
-  const limiter = rateLimit({ windowMs: 60_000, max: 2, key: () => "k" });
+test("rateLimit blocks after max and returns 429", async () => {
+  const limiter = rateLimit({ name: "t", windowMs: 60_000, max: 2, key: () => "k", store: memoryStore() });
   const codes: number[] = [];
   const res = { setHeader() {}, status(c: number) { codes.push(c); return { json() {} }; } } as never;
   let passed = 0;
-  for (let i = 0; i < 4; i++) limiter({} as never, res, () => passed++);
+  for (let i = 0; i < 4; i++) await limiter({} as never, res, () => passed++);
   assert.equal(passed, 2);
   assert.deepEqual(codes, [429, 429]);
+});
+
+test("failureLimit counts only failures, so successful sign-ins never lock an account", async () => {
+  const limit = failureLimit({ name: "t", windowMs: 60_000, max: 3, store: memoryStore() });
+  const codes: number[] = [];
+  const res = { setHeader() {}, status(c: number) { codes.push(c); return { json() {} }; } } as never;
+  for (let i = 0; i < 50; i++) assert.equal(await limit.blocked("demo@x", res), false); // 50 good logins
+  for (let i = 0; i < 3; i++) await limit.fail("demo@x");
+  assert.equal(await limit.blocked("demo@x", res), true);
+  assert.equal(await limit.blocked("other@x", res), false);
+  assert.deepEqual(codes, [429]);
 });

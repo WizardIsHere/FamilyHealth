@@ -129,7 +129,7 @@ membersRouter.patch("/:memberId", requireMemberRole("ADMIN"), async (req, res) =
 
 export const invitesRouter = Router();
 invitesRouter.use(requireAuth);
-invitesRouter.use(rateLimit({ windowMs: 15 * 60 * 1000, max: 10, key: (req) => `invite:${req.userId}` }));
+invitesRouter.use(rateLimit({ name: "invite-user", windowMs: 15 * 60 * 1000, max: 10, key: (req) => req.userId }));
 
 invitesRouter.post("/:code/accept", async (req, res) => {
   const invite = await prisma.invite.findUnique({ where: { code: String(req.params.code).toUpperCase() } });

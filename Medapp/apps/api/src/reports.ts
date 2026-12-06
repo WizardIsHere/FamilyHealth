@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { randomUUID } from "node:crypto";
-import { mkdir, writeFile, readFile } from "node:fs/promises";
 import path from "node:path";
+import { waitUntil } from "@vercel/functions";
 import { UploadReportInput } from "@familyhealth/shared";
 import type { LabReportDto, LabFlag } from "@familyhealth/shared";
 import { prisma } from "./db.js";
@@ -9,10 +9,7 @@ import { requireAuth, requireMemberRole, checkMemberAccess } from "./middleware.
 import { extractLabResults, summarizeLabResults, MODEL } from "./gemini.js";
 import { computeFlag, normalizeTestName } from "./lib/lab.js";
 import { detectFileType, MIME } from "./lib/files.js";
-
-// ponytail: local disk instead of the S3 bucket PLAN.md specs — no cloud creds in dev.
-// Swap writeFile/readFile below for S3 PutObject/presigned-GET when deploying.
-export const UPLOAD_DIR = path.join(import.meta.dirname, "..", "uploads");
+import { saveReportFile, readReportFile } from "./lib/storage.js";
 
 export const reportsRouter = Router();
 reportsRouter.use(requireAuth);
@@ -44,8 +41,7 @@ reportsRouter.post(
     const detected = detectFileType(buf);
     if (!detected) return res.status(400).json({ error: "Only PDF, JPEG or PNG files are supported" });
     const fileKey = `${randomUUID()}.${detected === "jpeg" ? "jpg" : detected}`;
-    await mkdir(UPLOAD_DIR, { recursive: true });
-    await writeFile(path.join(UPLOAD_DIR, fileKey), buf, { mode: 0o600 });
+    await saveReportFile(fileKey, buf, MIME[detected]);
 
     const report = await prisma.labReport.create({
       data: {
@@ -57,7 +53,9 @@ reportsRouter.post(
       },
     });
 
-    analyzeReport(report.id).catch((err) => console.error("report analysis failed", report.id, err));
+    // Reply now and read the report in the background. On Vercel, waitUntil keeps the
+    // function alive until the analysis finishes; elsewhere the process simply carries on.
+    waitUntil(analyzeReport(report.id).catch((err) => console.error("report analysis failed", report.id, err)));
     res.status(201).json(toReportDto({ ...report, results: [], aiSummary: null }));
   }
 );
@@ -96,10 +94,22 @@ reportsRouter.get("/reports/:id", async (req, res) => {
   res.json(toReportDto(report));
 });
 
-// On boot, re-run any report left UPLOADED/PROCESSING by a crash or restart.
-export async function resumePendingReports() {
-  const stuck = await prisma.labReport.findMany({ where: { status: { in: ["UPLOADED", "PROCESSING"] } }, select: { id: true } });
-  for (const { id } of stuck) analyzeReport(id).catch((err) => console.error("resume failed", id, err));
+// Re-runs reports left UPLOADED/PROCESSING by a crash, a restart or a function timeout.
+// Only reports untouched for `staleMs` count as stuck, and each is claimed (updatedAt
+// bumped) before it is retried, so two overlapping runs never analyse the same report.
+export async function resumePendingReports(staleMs = 0) {
+  const cutoff = new Date(Date.now() - staleMs);
+  const stuck = await prisma.labReport.findMany({
+    where: { status: { in: ["UPLOADED", "PROCESSING"] }, updatedAt: { lte: cutoff } },
+    select: { id: true, updatedAt: true },
+  });
+  const runs: Promise<void>[] = [];
+  for (const { id, updatedAt } of stuck) {
+    const { count } = await prisma.labReport.updateMany({ where: { id, updatedAt }, data: { status: "PROCESSING" } });
+    if (count === 1) runs.push(analyzeReport(id).catch((err) => console.error("resume failed", id, err)));
+  }
+  await Promise.all(runs);
+  return runs.length;
 }
 
 async function analyzeReport(reportId: string) {
@@ -107,7 +117,7 @@ async function analyzeReport(reportId: string) {
   await prisma.labReport.update({ where: { id: reportId }, data: { status: "PROCESSING" } });
 
   try {
-    const fileBase64 = (await readFile(path.join(UPLOAD_DIR, report.fileKey))).toString("base64");
+    const fileBase64 = (await readReportFile(report.fileKey)).toString("base64");
     const ext = path.extname(report.fileKey).slice(1);
     const mimeType = MIME[ext === "pdf" ? "pdf" : ext === "png" ? "png" : "jpeg"];
     const extraction = await extractLabResults(fileBase64, mimeType);

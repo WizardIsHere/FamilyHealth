@@ -192,6 +192,36 @@ medicationsRouter.post("/doses/:id/skip", async (req, res) => {
   await handleDoseAction(req, res, "SKIPPED", false);
 });
 
+// Puts a taken or skipped dose back to not-yet-taken (the app's Undo). A dose that was
+// TAKEN returns its tablets to the supply count. The next read re-flags it MISSED if it
+// is past due; notifiedAt is left alone, so a dose already reported missed isn't re-sent.
+medicationsRouter.post("/doses/:id/undo", async (req, res) => {
+  const dose = await prisma.doseLog.findUnique({
+    where: { id: String(req.params.id) },
+    include: { schedule: { include: { medication: true } } },
+  });
+  if (!dose) return res.status(404).json({ error: "Dose not found" });
+  const access = await checkMemberAccess(req.userId, dose.schedule.medication.memberId, ["ADMIN", "CAREGIVER", "MEMBER"]);
+  if (!access.ok) return res.status(access.status).json({ error: access.error });
+
+  if (dose.status !== "TAKEN" && dose.status !== "SKIPPED") return res.status(204).end(); // nothing to undo
+
+  await prisma.$transaction(async (tx) => {
+    // Only if nobody changed it since we read it, so a double tap can't return tablets twice.
+    const { count } = await tx.doseLog.updateMany({
+      where: { id: dose.id, status: dose.status },
+      data: { status: "PENDING", takenAt: null },
+    });
+    if (count === 0 || dose.status !== "TAKEN") return;
+    await tx.refill.updateMany({
+      where: { medicationId: dose.schedule.medicationId },
+      data: { pillsRemaining: { increment: dose.schedule.quantity } },
+    });
+  });
+  await materializeAndFlagDoses(dose.schedule.medication.memberId);
+  res.status(204).end();
+});
+
 async function handleDoseAction(req: Request, res: Response, status: "TAKEN" | "SKIPPED", decrementRefill: boolean) {
   const dose = await prisma.doseLog.findUnique({
     where: { id: String(req.params.id) },
@@ -255,7 +285,7 @@ type DoseRow = {
   dueAt: Date;
   takenAt: Date | null;
   status: "PENDING" | "TAKEN" | "MISSED" | "SKIPPED";
-  schedule: { medicationId: string; medication: { name: string; strength: string | null; form: string | null } };
+  schedule: { medicationId: string; medication: { name: string; strength: string | null; form: string | null; instructions: string | null } };
 };
 
 function toDoseDto(d: DoseRow): DoseDto {
@@ -265,6 +295,7 @@ function toDoseDto(d: DoseRow): DoseDto {
     medicationName: d.schedule.medication.name,
     strength: d.schedule.medication.strength,
     form: d.schedule.medication.form,
+    instructions: d.schedule.medication.instructions,
     dueAt: d.dueAt.toISOString(),
     status: d.status,
     takenAt: d.takenAt?.toISOString() ?? null,

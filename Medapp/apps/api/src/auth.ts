@@ -10,7 +10,7 @@ import {
   ResetPasswordInput,
 } from "@familyhealth/shared";
 import { prisma } from "./db.js";
-import { rateLimit } from "./lib/ratelimit.js";
+import { rateLimit, failureLimit } from "./lib/ratelimit.js";
 import { sendEmail } from "./lib/mail.js";
 
 // Fail closed: a forgeable token secret must never reach production.
@@ -79,13 +79,9 @@ async function issueTokens(user: { id: string; email: string; name: string }) {
 
 export const authRouter = Router();
 
-// 20 attempts / 15 min per IP across auth routes, plus a tighter per-email cap on login.
-const authLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 20 });
-const loginEmailLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  max: 8,
-  key: (req) => `login:${String(req.body?.email ?? "").toLowerCase()}`,
-});
+// 20 requests / 15 min per IP across auth routes, plus 8 wrong passwords / 15 min per email.
+const authLimiter = rateLimit({ name: "auth-ip", windowMs: 15 * 60 * 1000, max: 20 });
+const loginFailures = failureLimit({ name: "login-email", windowMs: 15 * 60 * 1000, max: 8 });
 authRouter.use(authLimiter);
 
 authRouter.post("/register", async (req, res) => {
@@ -100,12 +96,17 @@ authRouter.post("/register", async (req, res) => {
   res.status(201).json(await issueTokens(user));
 });
 
-authRouter.post("/login", loginEmailLimiter, async (req, res) => {
+authRouter.post("/login", async (req, res) => {
   const input = LoginInput.safeParse(req.body);
   if (!input.success) return res.status(400).json({ error: input.error.issues[0].message });
-  const user = await prisma.user.findUnique({ where: { email: input.data.email.toLowerCase() } });
+  const email = input.data.email.toLowerCase();
+  if (await loginFailures.blocked(email, res)) return;
+  const user = await prisma.user.findUnique({ where: { email } });
   const ok = await verifyPassword(input.data.password, user?.passwordHash ?? DUMMY_HASH);
-  if (!user || !ok) return res.status(401).json({ error: "Incorrect email or password" });
+  if (!user || !ok) {
+    await loginFailures.fail(email);
+    return res.status(401).json({ error: "Incorrect email or password" });
+  }
   res.json(await issueTokens(user));
 });
 

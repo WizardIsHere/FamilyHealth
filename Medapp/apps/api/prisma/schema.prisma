@@ -171,6 +171,7 @@ model LabReport {
   status     ReportStatus  @default(UPLOADED)
   reportDate DateTime?
   createdAt  DateTime      @default(now())
+  updatedAt  DateTime      @default(now()) @updatedAt // lets the scheduler spot reports stuck mid-analysis
   results    LabResult[]
   aiSummary  AiSummary?
 }
@@ -234,4 +235,12 @@ model PushToken {
   userId    String
   user      User   @relation(fields: [userId], references: [id], onDelete: Cascade)
   expoToken String @unique
+}
+
+// Fixed-window counters shared by every API instance (serverless functions can't share memory).
+// `key` is a hash of what's being limited (an IP, or a login email), never the raw value.
+model RateLimit {
+  key     String   @id
+  count   Int
+  resetAt DateTime
 }

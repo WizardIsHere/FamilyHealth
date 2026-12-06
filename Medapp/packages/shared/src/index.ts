@@ -158,6 +158,7 @@ export type DoseDto = {
   medicationName: string;
   strength: string | null;
   form?: string | null; // Tablet, Syrup, Drops... picks the medicine's picture
+  instructions?: string | null; // "After food" — read aloud and shown in reminders
   dueAt: string;
   status: DoseStatus;
   takenAt: string | null;
