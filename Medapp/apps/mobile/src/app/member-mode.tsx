@@ -13,18 +13,13 @@ import { Screen, SectionHead, T, Button, SkeletonRows, ErrorRetry, EmptyState } 
 import { amountText, doseSentence } from "../lib/doseWords";
 import { speak, stopSpeaking, useSpeech } from "../lib/speech";
 import { useTr } from "../stores/lang";
-import { MONTHS_HI, SPEECH_LANG, WEEKDAYS_HI } from "../lib/i18n";
+import { MONTHS_HI, SPEECH_LANG, WEEKDAYS_HI, greetingKey } from "../lib/i18n";
 
 /** Display size that keeps the longest word of a medicine name on one line inside the next-dose card. */
 function nameSize(name: string, screenWidth: number) {
   const inner = Math.min(screenWidth, 640) - space(5) * 4; // page gutters + card padding
   const longest = Math.max(...name.split(/\s+/).map((w) => w.length), 1);
   return Math.max(32, Math.min(56, Math.floor(inner / (longest * 0.6))));
-}
-
-function greetingKey() {
-  const h = new Date().getHours();
-  return h < 12 ? "morning" : h < 17 ? "afternoon" : "evening";
 }
 
 // Member Mode: one person, today only, large type, one big button per dose.
@@ -89,7 +84,7 @@ export default function MemberMode() {
       <View style={{ flexDirection: "row", alignItems: "center", gap: space(4), paddingTop: space(3), paddingBottom: space(2) }}>
         <TearOffLeaf day={today} width={104} />
         <View style={{ flex: 1 }}>
-          <T v="title" numberOfLines={3}>{`${tr(greetingKey())}${first ? `, ${first}` : ""}`}</T>
+          <T v="title" numberOfLines={3}>{`${tr(greetingKey(new Date().getHours()))}${first ? `, ${first}` : ""}`}</T>
           <Text style={{ fontFamily: font.cSemibold, fontSize: 20, letterSpacing: 2, color: dow === 0 ? t.red : t.inkMuted, textTransform: "uppercase", marginTop: 4 }}>
             {lang === "hi" ? `${WEEKDAYS_HI[dow]}, ${MONTHS_HI[m]}` : `${WEEKDAYS[dow]}, ${MONTHS[m]}`}
           </Text>

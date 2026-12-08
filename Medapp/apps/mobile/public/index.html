@@ -383,6 +383,7 @@
 
         // The app's slot hours: morning to 12, afternoon to 5, evening to 8, then night.
         var phase = h >= 5 && h < 12 ? "morning" : h >= 12 && h < 17 ? "afternoon" : h >= 17 && h < 20 ? "evening" : "night";
+        // Same rule as greetingKey in src/lib/i18n.ts: a plain hello after midnight.
         var late = h < 5;
         var words = hindi
           ? { morning: "सुप्रभात", afternoon: "नमस्कार", evening: "शुभ संध्या", night: late ? "नमस्ते" : "शुभ संध्या" }

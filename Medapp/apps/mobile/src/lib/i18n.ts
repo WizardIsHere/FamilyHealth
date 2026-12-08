@@ -10,6 +10,7 @@ const en = {
   morning: "Good morning",
   afternoon: "Good afternoon",
   evening: "Good evening",
+  hello: "Hello",
   takeNow: "Take now",
   nextMedicine: "Next medicine",
   readAloud: "Read aloud",
@@ -30,10 +31,19 @@ const en = {
 };
 type Key = keyof typeof en;
 
+/**
+ * The greeting for an hour of the day: after midnight it is too early for "good morning".
+ * The web loading screen (public/index.html) follows the same rule, so the two agree.
+ */
+export function greetingKey(hour: number): "hello" | "morning" | "afternoon" | "evening" {
+  return hour < 5 ? "hello" : hour < 12 ? "morning" : hour < 17 ? "afternoon" : "evening";
+}
+
 const hi: Record<Key, string> = {
   morning: "सुप्रभात",
   afternoon: "नमस्कार",
   evening: "शुभ संध्या",
+  hello: "नमस्ते",
   takeNow: "अभी लें",
   nextMedicine: "अगली दवा",
   readAloud: "सुनिए",
