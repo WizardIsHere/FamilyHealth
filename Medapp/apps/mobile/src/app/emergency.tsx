@@ -56,7 +56,7 @@ export default function EmergencyCard() {
 
       <View style={{ marginTop: space(4), borderRadius: radius.card, borderWidth: 1, borderColor: t.rule, overflow: "hidden", backgroundColor: t.paper }}>
         <View style={{ backgroundColor: t.red, paddingHorizontal: space(5), paddingVertical: space(3) }}>
-          <Text style={{ color: "#FFFFFF", fontFamily: font.cBold, fontSize: 18, letterSpacing: 3, textTransform: "uppercase" }}>In an emergency</Text>
+          <Text style={{ color: t.onRed, fontFamily: font.cBold, fontSize: 18, letterSpacing: 3, textTransform: "uppercase" }}>In an emergency</Text>
         </View>
         <View style={{ paddingHorizontal: space(5), paddingBottom: space(5) }}>
           <View style={{ flexDirection: "row", alignItems: "flex-end", gap: space(4), paddingTop: space(4), paddingBottom: space(3), borderBottomWidth: 1, borderColor: t.ink }}>

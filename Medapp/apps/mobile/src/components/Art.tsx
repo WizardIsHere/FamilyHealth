@@ -30,7 +30,7 @@ const ART = {
 export type ArtName = keyof typeof ART;
 
 export function Art({ name, size = 32, style }: { name: ArtName; size?: number; style?: StyleProp<ImageStyle> }) {
-  return <Image source={ART[name]} style={[{ width: size, height: size }, style]} contentFit="contain" transition={0} accessible={false} />;
+  return <Image source={ART[name]} style={[{ width: size, height: size }, style]} contentFit="contain" transition={0} accessible={false} aria-hidden alt="" />;
 }
 
 /** The picture for a medicine's form. */

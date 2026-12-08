@@ -21,7 +21,8 @@ function CalendarTabBar({ state, navigation }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
   return (
     <View
-      accessibilityRole="tablist"
+      role="navigation"
+      accessibilityLabel="Main"
       style={{ flexDirection: "row", borderTopWidth: 1, borderColor: t.rule, backgroundColor: t.paper, paddingBottom: Math.max(insets.bottom, 8), paddingTop: 8 }}
     >
       {state.routes.map((route, index) => {
@@ -31,8 +32,8 @@ function CalendarTabBar({ state, navigation }: BottomTabBarProps) {
         return (
           <Pressable
             key={route.key}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: focused }}
+            accessibilityRole="link"
+            aria-current={focused ? "page" : undefined}
             accessibilityLabel={tab.label}
             onPress={() => {
               const event = navigation.emit({ type: "tabPress", target: route.key, canPreventDefault: true });

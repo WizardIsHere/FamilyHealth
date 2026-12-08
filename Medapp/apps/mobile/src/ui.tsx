@@ -108,7 +108,7 @@ export function Screen({
   return (
     <SafeAreaView edges={edges} style={{ flex: 1, backgroundColor: t.paper }}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-        <View style={{ flex: 1, width: "100%", maxWidth: 640, alignSelf: "center" }}>
+        <View role="main" style={{ flex: 1, width: "100%", maxWidth: 640, alignSelf: "center" }}>
           {body}
           {footer && (
             <View style={{ paddingHorizontal: gutter, paddingTop: space(3), paddingBottom: space(3), borderTopWidth: 1, borderColor: t.rule, backgroundColor: t.paper }}>
@@ -174,7 +174,7 @@ export function SectionHead({ title, meta, count, action }: { title: string; met
       <T v="heading">{title}</T>
       {count !== undefined && count > 0 ? (
         <View style={{ minWidth: 20, height: 20, paddingHorizontal: 6, borderRadius: 10, backgroundColor: t.red, alignItems: "center", justifyContent: "center" }}>
-          <Text style={{ color: "#FFFFFF", fontFamily: font.cBold, fontSize: 13 }}>{count}</Text>
+          <Text style={{ color: t.onRed, fontFamily: font.cBold, fontSize: 13 }}>{count}</Text>
         </View>
       ) : null}
       <View style={{ flex: 1 }} />

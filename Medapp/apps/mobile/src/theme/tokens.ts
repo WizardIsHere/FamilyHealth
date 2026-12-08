@@ -16,6 +16,7 @@ export type Theme = {
   blue: string; // entries + primary action
   blueTint: string;
   onBlue: string;
+  onRed: string; // text on a red fill
   saffron: string; // attention
   saffronTint: string;
   onSaffron: string;
@@ -41,6 +42,7 @@ const light: Theme = {
   blue: "#1F4FA8",
   blueTint: "#E8EEF9",
   onBlue: "#FFFFFF",
+  onRed: "#FFFFFF",
   saffron: "#F0A202",
   saffronTint: "#FDF1D6",
   onSaffron: "#161616",
@@ -65,6 +67,7 @@ const dark: Theme = {
   blue: "#93B2FF",
   blueTint: "#1B2540",
   onBlue: "#0B1A3A",
+  onRed: "#1A0A08",
   saffron: "#F5B53A",
   saffronTint: "#3A2C10",
   onSaffron: "#161616",

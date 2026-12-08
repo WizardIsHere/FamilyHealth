@@ -47,10 +47,10 @@ export function MemberAvatar({
   const b = Math.max(16, Math.round(size * 0.36));
 
   return (
-    <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ width: size, height: size }}>
+    <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" aria-hidden style={{ width: size, height: size }}>
       <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: hue.tint, alignItems: "center", justifyContent: "center", overflow: "hidden" }}>
         {m ? (
-          <Image source={avatarImage(m)} style={{ width: size * 0.82, height: size * 0.82, marginTop: size * 0.06 }} contentFit="contain" transition={0} />
+          <Image source={avatarImage(m)} style={{ width: size * 0.82, height: size * 0.82, marginTop: size * 0.06 }} contentFit="contain" transition={0} alt="" />
         ) : (
           <Text style={{ color: hue.ink, fontFamily: font.cBold, fontSize: size * 0.4 }}>?</Text>
         )}

@@ -244,7 +244,7 @@ function LookPicker({
     <View style={{ marginTop: space(2) }}>
       <View style={{ alignItems: "center", paddingVertical: space(3), borderRadius: 24, backgroundColor: t.blueTint }}>
         <View style={{ width: 112, height: 112, borderRadius: 56, backgroundColor: t.paper, alignItems: "center", justifyContent: "center" }}>
-          <Image source={personImage(shown, tone)} style={{ width: 92, height: 92, marginTop: 6 }} contentFit="contain" transition={120} />
+          <Image source={personImage(shown, tone)} style={{ width: 92, height: 92, marginTop: 6 }} contentFit="contain" transition={120} alt="" />
         </View>
         <View style={{ flexDirection: "row", gap: space(2.5), marginTop: space(3) }} accessibilityRole="radiogroup" accessibilityLabel="Skin tone">
           {TONES.map((x) => {
@@ -279,7 +279,7 @@ function LookPicker({
               style={({ pressed }) => ({ width: 76, alignItems: "center", gap: 4, opacity: pressed ? 0.7 : 1 })}
             >
               <View style={{ width: 64, height: 64, borderRadius: 32, borderWidth: on ? 3 : 1.5, borderColor: on ? t.blue : t.rule, backgroundColor: on ? t.blueTint : t.paperSunk, alignItems: "center", justifyContent: "center" }}>
-                <Image source={personImage(o.img, tone)} style={{ width: 48, height: 48, marginTop: 4 }} contentFit="contain" transition={0} />
+                <Image source={personImage(o.img, tone)} style={{ width: 48, height: 48, marginTop: 4 }} contentFit="contain" transition={0} alt="" />
               </View>
               <Text numberOfLines={1} style={{ fontFamily: on ? font.bold : font.medium, fontSize: 12, color: on ? t.blue : t.inkMuted }}>{o.label}</Text>
             </Pressable>

@@ -87,7 +87,7 @@ export function TearOffLeaf({ day, width = 92 }: { day: string; width?: number }
       <View style={{ height: width * 0.3, backgroundColor: t.red, borderTopLeftRadius: radius.card - 1, borderTopRightRadius: radius.card - 1, alignItems: "center", justifyContent: "flex-end", paddingBottom: 3 }}>
         <View style={[hole, { left: width * 0.24 }]} />
         <View style={[hole, { right: width * 0.24 }]} />
-        <Text style={{ color: "#FFFFFF", fontFamily: font.cBold, fontSize: width * 0.15, letterSpacing: 2, textTransform: "uppercase" }}>{MONTHS_SHORT[m]}</Text>
+        <Text style={{ color: t.onRed, fontFamily: font.cBold, fontSize: width * 0.15, letterSpacing: 2, textTransform: "uppercase" }}>{MONTHS_SHORT[m]}</Text>
       </View>
       <Text style={{ fontFamily: font.cBlack, fontSize: width * 0.66, lineHeight: width * 0.7, color: dow === 0 ? t.red : t.ink, textAlign: "center", marginTop: 4, includeFontPadding: false, fontVariant: ["tabular-nums"] }}>
         {d}
@@ -168,7 +168,7 @@ export function DateStrip({
 
   return (
     <View>
-      <View accessibilityRole="tablist" style={{ flexDirection: "row", borderBottomWidth: 1, borderColor: t.ink }}>
+      <View accessibilityRole="radiogroup" accessibilityLabel="Day" style={{ flexDirection: "row", borderBottomWidth: 1, borderColor: t.ink }}>
         {arrow(-1)}
         {days.map((day, i) => {
           const { d, dow } = dayParts(day);
@@ -182,8 +182,9 @@ export function DateStrip({
             <Pressable
               key={day}
               onPress={() => onChange(day)}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: on }}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: on }}
+              aria-checked={on}
               accessibilityLabel={`${WEEKDAYS[dow]} ${d}${isToday ? ", today" : ""}${mark === "red" ? ", missed doses" : ""}${appt ? ", appointment" : ""}`}
               style={({ pressed }) => ({
                 flex: 1,
