@@ -27,8 +27,9 @@
       The loading screen, shown before any app code arrives: the sky of the hour, and the sun
       (or moon) travelling its arc to where it is now, so the picture is also a dial of the day.
       Morning, afternoon, evening and night use the app's own slot hours and colours, and the
-      greeting is Member Mode's, in the saved language. The app calls window.__bootDone() once
-      its fonts and saved sign-in are ready.
+      greeting is Member Mode's: in English with the caregiver's name, or in Member Mode in its
+      chosen language. The app calls window.__bootDone() once its fonts and saved sign-in are
+      ready, and the screen stays until the greeting has been readable for a moment.
     -->
     <style id="boot-style">
       /* The app's Barlow Condensed, cut down to the glyphs this page draws (a few KB each). */
@@ -149,12 +150,12 @@
       #boot[data-phase="night"] .night {
         display: inline;
       }
-      /* The body travels its arc from the left horizon to where it is now; done by 0.65s. */
+      /* The body travels its arc from the left horizon to where it is now; done by 0.8s. */
       #boot .body {
         transform-box: view-box;
         transform-origin: 130px 134px;
         transform: rotate(var(--to, 90deg));
-        animation: boot-rise 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) 0.15s both;
+        animation: boot-rise 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) 0.1s both;
       }
       @keyframes boot-rise {
         from {
@@ -225,7 +226,7 @@
       #boot .mark span {
         color: var(--red);
       }
-      /* Only a slow load ever sees this: it fades in after 1.2s. */
+      /* Only a slow load ever sees this: it fades in after 2s, well after a quick load has gone. */
       #boot .bar {
         position: relative;
         overflow: hidden;
@@ -235,7 +236,7 @@
         border-radius: 2px;
         background: var(--rule);
         opacity: 0;
-        animation: boot-show 0.3s ease 1.2s forwards;
+        animation: boot-show 0.3s ease 2s forwards;
       }
       #boot .bar::after {
         content: "";
@@ -245,7 +246,7 @@
         width: 40%;
         border-radius: 2px;
         background: var(--blue);
-        animation: boot-slide 1.2s ease-in-out 1.2s infinite;
+        animation: boot-slide 1.2s ease-in-out 2s infinite;
         transform: translateX(-100%);
       }
       @keyframes boot-show {
@@ -368,14 +369,15 @@
         var now = new Date();
         var h = now.getHours() + now.getMinutes() / 60;
 
-        // The saved language and the signed-in first name, as the app stored them. A phone in
-        // Member Mode belongs to the parent, so it is greeted without the caregiver's name.
+        // The saved sign-in, as the app stored it. The language setting covers Member Mode only
+        // (the caregiver's screens are in English), and a phone in Member Mode is the parent's,
+        // so it is greeted in that language without the caregiver's name.
         var hindi = false;
         var first = "";
         try {
-          hindi = localStorage.getItem("familyhealth.lang") === "hi";
           var saved = JSON.parse(localStorage.getItem("familyhealth.session") || "null");
-          if (saved && saved.user && typeof saved.user.name === "string" && !saved.memberMode)
+          if (saved && saved.memberMode) hindi = localStorage.getItem("familyhealth.lang") === "hi";
+          else if (saved && saved.user && typeof saved.user.name === "string")
             first = saved.user.name.trim().split(/\s+/)[0].slice(0, 16);
         } catch (e) {}
 
@@ -411,8 +413,9 @@
           if (leaving) return;
           leaving = true;
           clearTimeout(slow);
-          // Let the sun finish its arc (0.65s after the page opened) before the app takes over.
-          var wait = still ? 0 : Math.max(0, 700 - performance.now());
+          // Hold until 1.3s after the page opened: the sun has set down by 0.8s and the greeting
+          // has had a moment to be read. A slow load is already past this and leaves at once.
+          var wait = Math.max(0, 1300 - performance.now());
           setTimeout(function () {
             boot.classList.add("leaving");
             boot.setAttribute("aria-hidden", "true");
