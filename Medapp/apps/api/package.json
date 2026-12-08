@@ -14,9 +14,6 @@
     "typecheck": "tsc --noEmit",
     "demo": "tsx prisma/demo.ts"
   },
-  "prisma": {
-    "seed": "tsx prisma/seed.ts"
-  },
   "dependencies": {
     "@familyhealth/shared": "*",
     "@prisma/client": "^6.5.0",
