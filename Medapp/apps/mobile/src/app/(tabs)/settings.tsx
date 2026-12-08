@@ -98,6 +98,7 @@ export default function Settings() {
         title={<T v="strong" color={t.red}>Delete my account</T>}
         subtitle="Removes your login. Family records stay while other caregivers remain."
       />
+      <Row onPress={() => router.push("/privacy")} leading={<IconTile icon="shield" color={tiles.slate} />} title="Privacy policy" subtitle="What we keep, why, and how to take it back" />
       <InlineError text={error} />
 
       <SectionHead title="Session" />
