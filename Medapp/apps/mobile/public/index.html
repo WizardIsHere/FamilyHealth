@@ -24,49 +24,53 @@
       }
     </style>
     <!--
-      The loading screen, shown before any app code arrives. It is the app's own tear-off
-      calendar: yesterday's page lifts away to today's, the leaf Today opens on. The app
-      calls window.__bootDone() once its fonts and saved sign-in are ready.
+      The loading screen, shown before any app code arrives: the sky of the hour, and the sun
+      (or moon) travelling its arc to where it is now, so the picture is also a dial of the day.
+      Morning, afternoon, evening and night use the app's own slot hours and colours, and the
+      greeting is Member Mode's, in the saved language. The app calls window.__bootDone() once
+      its fonts and saved sign-in are ready.
     -->
     <style id="boot-style">
-      /* The app's Barlow Condensed, cut down to the glyphs this page draws (about 2 KB each). */
+      /* The app's Barlow Condensed, cut down to the glyphs this page draws (a few KB each). */
       @font-face {
         font-family: "Barlow Condensed";
         font-weight: 800;
         font-display: block;
-        src: url(data:font/woff2;base64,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) format("woff2");
+        src: url(data:font/woff2;base64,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) format("woff2");
       }
       @font-face {
         font-family: "Barlow Condensed";
         font-weight: 700;
         font-display: block;
-        src: url(data:font/woff2;base64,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) format("woff2");
+        src: url(data:font/woff2;base64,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) format("woff2");
       }
       :root {
         --paper: #ffffff;
-        --leaf: #ffffff;
         --ink: #161616;
         --muted: #62605c;
         --rule: #e4e1dc;
         --red: #d7261e;
-        --on-red: #ffffff;
-        --hole: rgba(255, 255, 255, 0.85);
         --blue: #1f4fa8;
-        --shadow: 0 4px 10px rgba(22, 22, 22, 0.1);
+        --sun: #f0a202;
       }
+      #boot[data-phase="morning"] { --sky: #fff1cc; --slot: #7a4a00; }
+      #boot[data-phase="afternoon"] { --sky: #ddf0ff; --slot: #135a8f; }
+      #boot[data-phase="evening"] { --sky: #ffe2d3; --slot: #963a17; }
+      #boot[data-phase="night"] { --sky: #e5e3fa; --slot: #3f3a99; }
       @media (prefers-color-scheme: dark) {
         :root {
           --paper: #141414;
-          --leaf: #1e1e1e;
           --ink: #f2f0ec;
           --muted: #a9a6a0;
           --rule: #2e2d2b;
           --red: #ff6a5e;
-          --on-red: #1a0a08;
-          --hole: #141414;
           --blue: #93b2ff;
-          --shadow: 0 4px 10px rgba(0, 0, 0, 0.4);
+          --sun: #f5b53a;
         }
+        #boot[data-phase="morning"] { --sky: #3a2c0c; --slot: #f6c65b; }
+        #boot[data-phase="afternoon"] { --sky: #12293d; --slot: #8dc6f5; }
+        #boot[data-phase="evening"] { --sky: #3b2016; --slot: #ffae8a; }
+        #boot[data-phase="night"] { --sky: #221f45; --slot: #b5b0ff; }
       }
       html,
       body {
@@ -81,8 +85,9 @@
         flex-direction: column;
         align-items: center;
         justify-content: center;
-        padding: 24px;
-        background: var(--paper);
+        padding: 24px 24px calc(96px + env(safe-area-inset-bottom));
+        box-sizing: border-box;
+        background: linear-gradient(to bottom, var(--sky, var(--paper)) 0%, var(--paper) 78%);
         color: var(--ink);
         font-family: Barlow, system-ui, -apple-system, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
         transition: opacity 0.32s ease;
@@ -91,115 +96,136 @@
         opacity: 0;
         pointer-events: none;
       }
-      #boot .stage {
-        display: grid;
-        perspective: 700px;
+      #boot .scene {
+        display: block;
+        width: 260px;
+        height: 150px;
+        overflow: visible;
       }
-      #boot .leaf {
-        grid-area: 1 / 1;
-        width: 112px;
-        border-radius: 16px;
-        background: var(--leaf);
-        border: 1px solid var(--rule);
-        box-shadow: var(--shadow);
-        text-align: center;
-        font-family: "Barlow Condensed", "Arial Narrow", system-ui, sans-serif;
-        font-variant-numeric: tabular-nums;
-        transform-origin: 50% 0;
-        backface-visibility: hidden;
+      #boot .path {
+        fill: none;
+        stroke: var(--slot);
+        stroke-opacity: 0.45;
+        stroke-width: 2;
+        stroke-linecap: round;
+        stroke-dasharray: 0.1 9;
       }
-      #boot .band {
-        position: relative;
-        height: 34px;
-        box-sizing: border-box;
-        padding-bottom: 3px;
-        display: flex;
-        align-items: flex-end;
-        justify-content: center;
-        background: var(--red);
-        border-radius: 15px 15px 0 0;
-        color: var(--on-red);
-        font-weight: 700;
-        font-size: 17px;
-        letter-spacing: 2px;
-        line-height: 1;
+      #boot .horizon {
+        stroke: var(--slot);
+        stroke-opacity: 0.55;
+        stroke-width: 1.5;
+        stroke-linecap: round;
       }
-      #boot .band i {
-        position: absolute;
-        top: 5px;
-        width: 7px;
-        height: 7px;
-        border-radius: 50%;
-        background: var(--hole);
+      #boot .halo {
+        fill: var(--sun);
+        opacity: 0.2;
       }
-      #boot .band i:first-child {
-        left: 24%;
+      /* Under a blue midday sky the glow reads as glare, not a warm haze. */
+      #boot[data-phase="afternoon"] .halo {
+        fill: #ffffff;
+        opacity: 0.75;
       }
-      #boot .band i:last-child {
-        right: 24%;
-      }
-      #boot .day {
-        margin-top: 4px;
-        font-size: 74px;
-        line-height: 78px;
-        font-weight: 800;
-      }
-      #boot .dow {
-        margin-bottom: 8px;
-        font-size: 14.5px;
-        letter-spacing: 1.6px;
-        font-weight: 700;
-        color: var(--muted);
-      }
-      #boot .sun .day,
-      #boot .sun .dow {
-        color: var(--red);
-      }
-      /* Done by 0.65s; the app is held back until then (see __bootDone) so it never cuts in mid-tear. */
-      #boot .past {
-        animation: boot-tear 0.5s cubic-bezier(0.4, 0, 0.6, 1) 0.15s both;
-      }
-      #boot .today {
-        animation: boot-settle 0.5s cubic-bezier(0.2, 0, 0, 1) 0.15s both;
-      }
-      @keyframes boot-tear {
-        0% {
-          transform: rotateX(0deg) translateY(0);
-          opacity: 1;
+      @media (prefers-color-scheme: dark) {
+        #boot[data-phase="afternoon"] .halo {
+          fill: var(--sun);
+          opacity: 0.16;
         }
-        55% {
-          opacity: 1;
+      }
+      #boot .disc {
+        fill: var(--sun);
+      }
+      #boot .moon,
+      #boot .star {
+        fill: var(--slot);
+      }
+      #boot .moon-halo {
+        fill: var(--slot);
+        opacity: 0.14;
+      }
+      #boot .night,
+      #boot[data-phase="night"] .day {
+        display: none;
+      }
+      #boot[data-phase="night"] .night {
+        display: inline;
+      }
+      /* The body travels its arc from the left horizon to where it is now; done by 0.65s. */
+      #boot .body {
+        transform-box: view-box;
+        transform-origin: 130px 134px;
+        transform: rotate(var(--to, 90deg));
+        animation: boot-rise 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) 0.15s both;
+      }
+      @keyframes boot-rise {
+        from {
+          transform: rotate(-18deg);
         }
-        100% {
-          transform: rotateX(80deg) translateY(-28px);
+        to {
+          transform: rotate(var(--to, 90deg));
+        }
+      }
+      #boot .star {
+        opacity: 0.7;
+        animation: boot-star 0.4s ease both;
+      }
+      #boot .star:nth-child(1) { animation-delay: 0.2s; }
+      #boot .star:nth-child(2) { animation-delay: 0.3s; }
+      #boot .star:nth-child(3) { animation-delay: 0.38s; }
+      #boot .star:nth-child(4) { animation-delay: 0.45s; }
+      #boot .star:nth-child(5) { animation-delay: 0.52s; }
+      @keyframes boot-star {
+        from {
           opacity: 0;
         }
       }
-      @keyframes boot-settle {
+      #boot .words {
+        animation: boot-in 0.4s cubic-bezier(0.2, 0, 0, 1) 0.25s both;
+      }
+      @keyframes boot-in {
         from {
-          transform: scale(0.96);
-        }
-        to {
-          transform: scale(1);
+          opacity: 0;
+          transform: translateY(6px);
         }
       }
-      #boot .name {
-        margin: 30px 0 0;
+      #boot .greet {
+        margin: 22px 0 0;
+        max-width: 320px;
+        text-align: center;
         font-family: "Barlow Condensed", "Arial Narrow", system-ui, sans-serif;
-        font-size: 26px;
+        font-size: 34px;
+        line-height: 1.05;
+        font-weight: 800;
+        letter-spacing: 0.5px;
+        text-transform: uppercase;
+        overflow-wrap: anywhere;
+      }
+      #boot .date {
+        margin: 8px 0 0;
+        text-align: center;
+        font-family: "Barlow Condensed", "Arial Narrow", system-ui, sans-serif;
+        font-size: 15px;
+        font-weight: 700;
+        letter-spacing: 2.4px;
+        text-transform: uppercase;
+        color: var(--slot);
+      }
+      #boot .mark {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: calc(40px + env(safe-area-inset-bottom));
+        margin: 0;
+        text-align: center;
+        font-family: "Barlow Condensed", "Arial Narrow", system-ui, sans-serif;
+        font-size: 20px;
         line-height: 1;
         font-weight: 800;
         letter-spacing: 1px;
       }
-      #boot .name span {
+      #boot .mark span {
         color: var(--red);
       }
-      #boot .sub {
-        margin: 4px 0 0;
-        font-size: 15px;
-        color: var(--muted);
-      }
-      /* Only a slow load ever sees this: it starts after a second. */
+      /* Only a slow load ever sees this: it fades in after 1.2s. */
       #boot .bar {
         position: relative;
         overflow: hidden;
@@ -279,15 +305,11 @@
       }
       @media (prefers-reduced-motion: reduce) {
         #boot,
-        #boot .past,
-        #boot .today,
-        #boot .bar,
-        #boot .bar::after {
+        #boot .body,
+        #boot .star,
+        #boot .words {
           animation: none;
           transition: none;
-        }
-        #boot .past {
-          display: none;
         }
         #boot .bar {
           display: none;
@@ -301,34 +323,85 @@
       FamilyHealth needs JavaScript turned on to run.
     </noscript>
     <div id="boot" role="status">
-      <div class="stage" aria-hidden="true">
-        <div class="leaf today"><div class="band"><i></i><span class="mon"></span><i></i></div><div class="day"></div><div class="dow"></div></div>
-        <div class="leaf past"><div class="band"><i></i><span class="mon"></span><i></i></div><div class="day"></div><div class="dow"></div></div>
+      <svg class="scene" viewBox="0 0 260 150" aria-hidden="true">
+        <defs>
+          <clipPath id="boot-sky"><rect x="-40" y="-40" width="340" height="174" /></clipPath>
+          <mask id="boot-crescent"><rect x="0" y="100" width="60" height="60" fill="#fff" /><circle cx="37" cy="128" r="12" fill="#000" /></mask>
+        </defs>
+        <path class="path" d="M30 134 A100 100 0 0 1 230 134" />
+        <g class="night">
+          <circle class="star" cx="62" cy="40" r="1.6" />
+          <circle class="star" cx="196" cy="28" r="1.3" />
+          <circle class="star" cx="238" cy="66" r="1.6" />
+          <circle class="star" cx="16" cy="58" r="1.2" />
+          <circle class="star" cx="150" cy="58" r="1.1" />
+        </g>
+        <g clip-path="url(#boot-sky)">
+          <g class="body">
+            <g class="day">
+              <circle class="halo" cx="30" cy="134" r="27" />
+              <circle class="disc" cx="30" cy="134" r="15" />
+            </g>
+            <g class="night">
+              <circle class="moon-halo" cx="30" cy="134" r="24" />
+              <circle class="moon" cx="30" cy="134" r="14" mask="url(#boot-crescent)" />
+            </g>
+          </g>
+        </g>
+        <line class="horizon" x1="0" y1="134" x2="260" y2="134" />
+      </svg>
+      <div class="words">
+        <p class="greet"></p>
+        <p class="date"></p>
       </div>
-      <p class="name" aria-hidden="true">FAMILY<span>HEALTH</span></p>
-      <p class="sub">Your family's medicine calendar</p>
       <div class="bar" aria-hidden="true"></div>
       <div class="slow" hidden>
         <p>Taking longer than usual. Check your connection, then try again.</p>
         <button type="button" onclick="location.reload()">Reload</button>
       </div>
+      <p class="mark" aria-hidden="true">FAMILY<span>HEALTH</span></p>
       <span class="sr">Loading FamilyHealth</span>
     </div>
     <script>
       (function () {
-        var MON = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
-        var DOW = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
         var boot = document.getElementById("boot");
-        function fill(leaf, d) {
-          leaf.querySelector(".mon").textContent = MON[d.getMonth()];
-          leaf.querySelector(".day").textContent = String(d.getDate());
-          leaf.querySelector(".dow").textContent = DOW[d.getDay()];
-          if (d.getDay() === 0) leaf.classList.add("sun");
+        var now = new Date();
+        var h = now.getHours() + now.getMinutes() / 60;
+
+        // The saved language and the signed-in first name, as the app stored them. A phone in
+        // Member Mode belongs to the parent, so it is greeted without the caregiver's name.
+        var hindi = false;
+        var first = "";
+        try {
+          hindi = localStorage.getItem("familyhealth.lang") === "hi";
+          var saved = JSON.parse(localStorage.getItem("familyhealth.session") || "null");
+          if (saved && saved.user && typeof saved.user.name === "string" && !saved.memberMode)
+            first = saved.user.name.trim().split(/\s+/)[0].slice(0, 16);
+        } catch (e) {}
+
+        // The app's slot hours: morning to 12, afternoon to 5, evening to 8, then night.
+        var phase = h >= 5 && h < 12 ? "morning" : h >= 12 && h < 17 ? "afternoon" : h >= 17 && h < 20 ? "evening" : "night";
+        var late = h < 5;
+        var words = hindi
+          ? { morning: "सुप्रभात", afternoon: "नमस्कार", evening: "शुभ संध्या", night: late ? "नमस्ते" : "शुभ संध्या" }
+          : { morning: "Good morning", afternoon: "Good afternoon", evening: "Good evening", night: late ? "Hello" : "Good evening" };
+        boot.setAttribute("data-phase", phase);
+        boot.querySelector(".greet").textContent = words[phase] + (first ? ", " + first : "");
+
+        var MON = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+        var DOW = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+        var date = DOW[now.getDay()] + " · " + now.getDate() + " " + MON[now.getMonth()];
+        if (hindi) {
+          try {
+            date = now.toLocaleDateString("hi-IN", { weekday: "long", day: "numeric", month: "long" });
+          } catch (e) {}
         }
-        var today = new Date();
-        var yesterday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1);
-        fill(boot.querySelector(".today"), today);
-        fill(boot.querySelector(".past"), yesterday);
+        boot.querySelector(".date").textContent = date;
+
+        // Where the sun is on its arc (5 in the morning to 8 at night), or the moon on its own (8 to 5).
+        var t = phase === "night" ? ((h - 20 + 24) % 24) / 9 : (h - 5) / 15;
+        boot.style.setProperty("--to", Math.round(Math.min(1, Math.max(0, t)) * 180) + "deg");
+
         var slow = setTimeout(function () {
           boot.querySelector(".slow").hidden = false;
         }, 12000);
@@ -338,7 +411,7 @@
           if (leaving) return;
           leaving = true;
           clearTimeout(slow);
-          // Let the page finish turning (0.65s after the page opened) before the app takes over.
+          // Let the sun finish its arc (0.65s after the page opened) before the app takes over.
           var wait = still ? 0 : Math.max(0, 700 - performance.now());
           setTimeout(function () {
             boot.classList.add("leaving");
