@@ -14,11 +14,22 @@ import { DoseRow, SeverityLine, ReportRow, scheduleLine } from "../../components
 import { TrendChart } from "../../components/TrendChart";
 import { InviteSheet } from "../../components/InviteSheet";
 import { AdherenceMonth } from "../../components/AdherenceMonth";
+import type { MedicalInfoDto } from "@familyhealth/shared";
+import { missingEmergencyInfo } from "../../lib/emergency";
 import { AppointmentsSection } from "../../components/appointments";
 import { ReadingsSummary } from "../../components/readings";
 import { Screen, TopBar, SectionHead, T, Row, EmptyState, SkeletonRows, ErrorRetry, Button, IconTile, ArtDisc } from "../../ui";
 
 const SEX = { MALE: "Male", FEMALE: "Female", OTHER: "" } as const;
+
+/** "Blood group O+, allergies: none known, 2 to call", or what's still missing. */
+function emergencyLine(medical: MedicalInfoDto | undefined) {
+  const missing = missingEmergencyInfo(medical);
+  if (missing.length === 3) return "Blood group, allergies, medicines and who to call";
+  if (missing.length) return `Still to add: ${missing.join(", ")}`;
+  const n = medical!.contacts.length;
+  return `Blood group ${medical!.bloodGroup}, allergies: ${medical!.allergies!.toLowerCase()}, ${n} to call`;
+}
 
 export default function MemberScreen() {
   const { memberId } = useLocalSearchParams<{ memberId: string }>();
@@ -195,6 +206,20 @@ export default function MemberScreen() {
           />
         </View>
       ) : null}
+
+      <SectionHead title="Emergencies and doctors" />
+      <Row
+        onPress={() => router.push({ pathname: "/emergency", params: { memberId } })}
+        leading={<IconTile icon="urgent" color={tiles.red} />}
+        title="Emergency card"
+        subtitle={emergencyLine(member.medical)}
+      />
+      <Row
+        onPress={() => router.push({ pathname: "/visit-summary", params: { memberId } })}
+        leading={<IconTile icon="document" color={tiles.blue} />}
+        title="Summary for the doctor"
+        subtitle="Medicines, doses, readings and reports on one page to print or share"
+      />
 
       <SectionHead title="On their phone" />
       <Row

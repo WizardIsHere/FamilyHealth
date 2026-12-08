@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { randomBytes } from "node:crypto";
-import { CreateFamilyInput, CreateMemberInput, CreateInviteInput, UpdateMemberInput } from "@familyhealth/shared";
+import { CreateFamilyInput, CreateMemberInput, CreateInviteInput, UpdateMedicalInput, UpdateMemberInput, type EmergencyContact, type MedicalInfoDto } from "@familyhealth/shared";
 import { prisma } from "./db.js";
 import { requireAuth, requireFamilyRole, requireMemberRole } from "./middleware.js";
 import { generateVaccinationsForChild } from "./vaccinations.js";
@@ -127,6 +127,24 @@ membersRouter.patch("/:memberId", requireMemberRole("ADMIN"), async (req, res) =
   res.json(toMemberDto(member));
 });
 
+// Blood group, allergies, conditions and emergency contacts: anyone caring for the
+// person can keep these right, not only the admin.
+membersRouter.patch("/:memberId/medical", requireMemberRole("ADMIN", "CAREGIVER"), async (req, res) => {
+  const input = UpdateMedicalInput.safeParse(req.body ?? {});
+  if (!input.success) return res.status(400).json({ error: input.error.issues[0].message });
+  const { bloodGroup, allergies, conditions, contacts } = input.data;
+  const member = await prisma.memberProfile.update({
+    where: { id: String(req.params.memberId) },
+    data: {
+      bloodGroup,
+      allergies: allergies === undefined ? undefined : allergies || null,
+      conditions: conditions === undefined ? undefined : conditions || null,
+      emergencyContacts: contacts?.map((c) => ({ name: c.name, relation: c.relation || undefined, phone: c.phone })),
+    },
+  });
+  res.json(toMemberDto(member));
+});
+
 export const invitesRouter = Router();
 invitesRouter.use(requireAuth);
 invitesRouter.use(rateLimit({ name: "invite-user", windowMs: 15 * 60 * 1000, max: 10, key: (req) => req.userId }));
@@ -173,9 +191,19 @@ type MemberRow = {
   isManaged: boolean;
   timezone: string;
   avatarStyle: string | null;
+  bloodGroup: string | null;
+  allergies: string | null;
+  conditions: string | null;
+  emergencyContacts: unknown;
 };
 
 export function toMemberDto(m: MemberRow) {
+  const medical: MedicalInfoDto = {
+    bloodGroup: m.bloodGroup as MedicalInfoDto["bloodGroup"],
+    allergies: m.allergies,
+    conditions: m.conditions,
+    contacts: Array.isArray(m.emergencyContacts) ? (m.emergencyContacts as EmergencyContact[]) : [],
+  };
   return {
     id: m.id,
     familyId: m.familyId,
@@ -186,5 +214,6 @@ export function toMemberDto(m: MemberRow) {
     isManaged: m.isManaged,
     timezone: m.timezone,
     avatarStyle: m.avatarStyle,
+    medical,
   };
 }

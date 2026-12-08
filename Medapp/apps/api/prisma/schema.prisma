@@ -98,6 +98,11 @@ model MemberProfile {
   isManaged    Boolean       @default(true)
   timezone     String        @default("Asia/Kolkata") // IANA tz for dose times
   avatarStyle  String?       // optional override for the 3D avatar look
+  // For the emergency card and the doctor's summary.
+  bloodGroup        String?
+  allergies         String?
+  conditions        String?
+  emergencyContacts Json    @default("[]") // [{ name, relation?, phone }], up to three
   membership   Membership?
   medications  Medication[]
   labReports   LabReport[]

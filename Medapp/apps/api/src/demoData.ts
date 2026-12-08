@@ -66,6 +66,23 @@ export async function seedDemo() {
   const amma = await member("Amma", "1957-03-14", "FEMALE", "Mother", "old_woman:medium");
   const appa = await member("Appa", "1953-09-02", "MALE", "Father", "old_man:medium-dark");
   const aarav = await member("Aarav", "2022-06-18", "MALE", "Son", "boy:medium");
+
+  // What the emergency card and the doctor's summary show. Sample phone numbers.
+  const priya = { name: "Priya", phone: "+91 98765 43210" };
+  const medical = (id: string, bloodGroup: string, allergies: string, conditions: string | null, contacts: object[]) =>
+    prisma.memberProfile.update({ where: { id }, data: { bloodGroup, allergies, conditions, emergencyContacts: contacts } });
+  await medical(amma.id, "B+", "Sulfa drugs (rash)", "Type 2 diabetes, high blood pressure", [
+    { ...priya, relation: "Daughter" },
+    { name: "Ravi", relation: "Son", phone: "+91 98765 43211" },
+  ]);
+  await medical(appa.id, "O+", "None known", "High blood pressure, high cholesterol", [
+    { ...priya, relation: "Daughter" },
+    { name: "Ravi", relation: "Son", phone: "+91 98765 43211" },
+  ]);
+  await medical(aarav.id, "A+", "Peanuts", null, [
+    { ...priya, relation: "Mother" },
+    { name: "Karthik", relation: "Father", phone: "+91 98765 43212" },
+  ]);
   await generateVaccinationsForChild(aarav.id, aarav.dob);
 
   // Mark the vaccines due long ago as given, leave the recent ones upcoming.

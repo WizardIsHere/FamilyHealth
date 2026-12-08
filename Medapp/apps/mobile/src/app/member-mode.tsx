@@ -169,6 +169,10 @@ export default function MemberMode() {
       {bp.data?.length ? <Button label="My blood pressure" icon="plus" variant="secondary" big onPress={() => writeDown("BP")} /> : null}
       {sugar.data?.length ? <Button label="My blood sugar" icon="plus" variant="secondary" big onPress={() => writeDown("SUGAR")} /> : null}
 
+      <View style={{ marginTop: space(6) }}>
+        <Button label="My emergency card" icon="urgent" variant="secondary" big onPress={() => router.push({ pathname: "/emergency", params: { memberId } })} />
+      </View>
+
       <Pressable
         onLongPress={exit}
         delayLongPress={1200}

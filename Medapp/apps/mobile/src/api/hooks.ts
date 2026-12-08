@@ -15,6 +15,7 @@ import type {
   AppointmentDto,
   CreateAppointmentInput,
   UpdateAppointmentInput,
+  UpdateMedicalInput,
 } from "@familyhealth/shared";
 import { api } from "./client";
 import { useSession } from "../stores/session";
@@ -267,5 +268,14 @@ export function useDeleteAppointment(memberId: string) {
   return useMutation({
     mutationFn: (id: string) => api.del(`/appointments/${id}`),
     onSuccess: () => refreshAppointments(qc, memberId),
+  });
+}
+
+/** Blood group, allergies, conditions and emergency contacts. */
+export function useUpdateMedical(memberId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: UpdateMedicalInput) => api.patch<MemberProfileDto>(`/members/${memberId}/medical`, input),
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.families }),
   });
 }

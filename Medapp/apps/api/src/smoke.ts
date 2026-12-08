@@ -155,6 +155,22 @@ assert.equal(movedBody.purpose, null, "purpose cleared");
 const inOverview = await call("/overview", undefined, token);
 assert.ok(inOverview.body.appointments.some((x: { id: string }) => x.id === appt.body.id), "appointments reach the overview");
 
+// Emergency details: caregivers keep them right, the person sees theirs, bad input is refused.
+const medicalBody = { bloodGroup: "B+", allergies: "Sulfa drugs", conditions: "", contacts: [{ name: "Priya", relation: "Daughter", phone: "+91 98765 43210" }] };
+const patchMedical = (id: string, body: unknown, tok: string) =>
+  fetch(`${BASE}/members/${id}/medical`, { method: "PATCH", headers: { "Content-Type": "application/json", Authorization: `Bearer ${tok}` }, body: JSON.stringify(body) });
+const medOk = await patchMedical(member.body.id, medicalBody, token);
+assert.equal(medOk.status, 200, "caregiver saves emergency details");
+const medDto = (await medOk.json()).medical;
+assert.equal(medDto.bloodGroup, "B+", "blood group saved");
+assert.equal(medDto.conditions, null, "an empty field is stored as unknown");
+assert.equal(medDto.contacts[0].phone, "+91 98765 43210", "contact saved");
+assert.equal((await patchMedical(member.body.id, { bloodGroup: "Z+" }, token)).status, 400, "unknown blood group refused");
+assert.equal((await patchMedical(member.body.id, { contacts: [{ name: "X", phone: "abc" }] }, token)).status, 400, "bad phone number refused");
+assert.equal((await patchMedical(member.body.id, medicalBody, reg3.body.accessToken)).status, 403, "member can't edit the details");
+const famList = await call(`/families/${fam.body.id}/members`, undefined, reg3.body.accessToken);
+assert.equal(famList.status, 403, "member still can't list the family");
+
 // Password reset never reveals whether an email exists.
 const forgot = await call("/auth/forgot", { email: "nobody@test.local" });
 assert.equal(forgot.status, 200, "forgot is uniform");

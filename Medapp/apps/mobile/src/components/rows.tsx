@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { View, Text, Pressable, ActivityIndicator } from "react-native";
 import { router } from "expo-router";
-import type { AlertDto, DoseDto, LabReportDto, MedicationDto, Severity } from "@familyhealth/shared";
+import type { AlertDto, DoseDto, LabReportDto, Severity } from "@familyhealth/shared";
 import { useTheme } from "../theme/useTheme";
 import { space } from "../theme/tokens";
-import { clock, dayParts, hhmmLabel, MONTHS_SHORT, WEEKDAYS_SHORT } from "../lib/dates";
+import { clock, dayParts, MONTHS_SHORT } from "../lib/dates";
 import { Icon, type IconName } from "./Icon";
 import { T, StatusWord, PenRing, TakeButton, Sheet, Button, ArtDisc, Field, InlineError, type DoseState } from "../ui";
 import { MemberAvatar, useHue } from "./MemberAvatar";
@@ -265,12 +265,7 @@ export function SeverityLine({ status, taken, total }: { status: Severity; taken
   );
 }
 
-export function scheduleLine(m: Pick<MedicationDto, "timesOfDay" | "daysOfWeek" | "quantity">) {
-  const times = m.timesOfDay.map(hhmmLabel).join(", ");
-  const days = m.daysOfWeek.length === 0 || m.daysOfWeek.length === 7 ? "every day" : m.daysOfWeek.map((d) => WEEKDAYS_SHORT[d]).join(", ");
-  const qty = m.quantity > 1 ? `${m.quantity} at a time, ` : "";
-  return `${qty}${times}, ${days}`;
-}
+export { scheduleLine } from "../lib/schedule";
 
 export function flagCounts(r: LabReportDto) {
   const critical = r.results.filter((x) => x.flag === "CRITICAL").length;

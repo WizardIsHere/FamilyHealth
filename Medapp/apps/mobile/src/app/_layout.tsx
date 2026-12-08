@@ -38,7 +38,7 @@ if (Platform.OS !== "web") {
  * straight back to Member Mode.
  */
 // Screens a person in Member Mode can open from it, and come back from.
-const MEMBER_MODE_PATHS = ["/member-mode", "/add-reading"];
+const MEMBER_MODE_PATHS = ["/member-mode", "/add-reading", "/emergency"];
 
 function MemberModeGuard() {
   const pathname = usePathname();
@@ -91,6 +91,7 @@ export default function RootLayout() {
           <Stack.Screen name="medication" options={{ presentation: "modal" }} />
           <Stack.Screen name="add-reading" options={{ presentation: "modal" }} />
           <Stack.Screen name="appointment" options={{ presentation: "modal" }} />
+          <Stack.Screen name="medical" options={{ presentation: "modal" }} />
           <Stack.Screen name="upload-report" options={{ presentation: "modal" }} />
           <Stack.Screen name="join" options={{ presentation: "modal" }} />
           <Stack.Screen name="member-mode" options={{ gestureEnabled: false }} />

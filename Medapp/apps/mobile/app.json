@@ -45,7 +45,8 @@
           "photosPermission": "Used to choose a photo of a lab report or prescription to upload."
         }
       ],
-      "expo-asset"
+      "expo-asset",
+      "expo-sharing"
     ],
     "experiments": {
       "typedRoutes": true,

@@ -73,6 +73,38 @@ export const UpdateMemberInput = z
   .partial();
 export type UpdateMemberInput = z.infer<typeof UpdateMemberInput>;
 
+// What a stranger helping in an emergency, or a new doctor, needs to know first.
+export const BloodGroup = z.enum(["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"]);
+export type BloodGroup = z.infer<typeof BloodGroup>;
+
+export const EmergencyContact = z.object({
+  name: z.string().trim().min(1, "Write the contact's name").max(60),
+  relation: z.string().trim().max(40).optional(),
+  phone: z
+    .string()
+    .trim()
+    .regex(/^\+?[0-9][0-9 ()-]{5,19}$/, "Check the phone number: digits, with + and the country code if it's not Indian"),
+});
+export type EmergencyContact = z.infer<typeof EmergencyContact>;
+
+export const UpdateMedicalInput = z
+  .object({
+    bloodGroup: BloodGroup.nullable(),
+    allergies: z.string().trim().max(300).nullable(),
+    conditions: z.string().trim().max(300).nullable(),
+    contacts: z.array(EmergencyContact).max(3, "Up to three contacts"),
+  })
+  .partial();
+export type UpdateMedicalInput = z.infer<typeof UpdateMedicalInput>;
+
+export type MedicalInfoDto = {
+  bloodGroup: BloodGroup | null;
+  /** null: nobody has said; "" is never stored. */
+  allergies: string | null;
+  conditions: string | null;
+  contacts: EmergencyContact[];
+};
+
 export type MemberProfileDto = {
   id: string;
   familyId: string;
@@ -83,6 +115,8 @@ export type MemberProfileDto = {
   isManaged: boolean;
   timezone: string;
   avatarStyle: string | null;
+  /** Present on the family's member list; the overview leaves it out. */
+  medical?: MedicalInfoDto;
 };
 
 export const CreateInviteInput = z.object({
