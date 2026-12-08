@@ -1,8 +1,14 @@
 import { create } from "zustand";
 import { storage } from "../storage";
-import { translate, type Lang } from "../lib/i18n";
+import type { Lang } from "../lib/i18n";
 
-const KEY = "familyhealth.lang";
+// The language of the person this phone belongs to: in Member Mode, or on a parent's own
+// login, theirs (each person chooses on their page or in Member Mode); on a caregiver's phone,
+// English. LanguageSync keeps it current, Member Mode falls back on it while the profile
+// loads, and the loading screen in public/index.html reads it to greet them before the app
+// arrives. (Not "familyhealth.lang": that held the old phone-wide setting, which could be
+// Hindi on a caregiver's phone.)
+const KEY = "familyhealth.personLang";
 
 type LangState = { lang: Lang; set: (l: Lang) => void; hydrate: () => Promise<void> };
 
@@ -17,9 +23,3 @@ export const useLang = create<LangState>((set) => ({
     if (saved === "hi" || saved === "en") set({ lang: saved });
   },
 }));
-
-/** `tr("takeNow")` in the chosen language. */
-export function useTr() {
-  const lang = useLang((s) => s.lang);
-  return { lang, tr: (key: Parameters<typeof translate>[1], vars?: Record<string, string | number>) => translate(lang, key, vars) };
-}

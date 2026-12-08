@@ -326,6 +326,7 @@ overviewRouter.get("/overview", async (req, res) => {
       isManaged: profile.isManaged,
       timezone: profile.timezone,
       avatarStyle: profile.avatarStyle,
+      language: profile.language === "hi" ? "hi" : "en",
       status,
       dosesToday: {
         total: todayDoses.length,

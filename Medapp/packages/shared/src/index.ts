@@ -73,6 +73,12 @@ export const UpdateMemberInput = z
   .partial();
 export type UpdateMemberInput = z.infer<typeof UpdateMemberInput>;
 
+// The language a person reads: Member Mode, read-aloud and the greeting speak it.
+export const Lang = z.enum(["en", "hi"]);
+export type Lang = z.infer<typeof Lang>;
+export const UpdateLanguageInput = z.object({ language: Lang });
+export type UpdateLanguageInput = z.infer<typeof UpdateLanguageInput>;
+
 // What a stranger helping in an emergency, or a new doctor, needs to know first.
 export const BloodGroup = z.enum(["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"]);
 export type BloodGroup = z.infer<typeof BloodGroup>;
@@ -115,6 +121,8 @@ export type MemberProfileDto = {
   isManaged: boolean;
   timezone: string;
   avatarStyle: string | null;
+  /** What Member Mode and read-aloud speak to this person. */
+  language: Lang;
   /** Present on the family's member list; the overview leaves it out. */
   medical?: MedicalInfoDto;
 };

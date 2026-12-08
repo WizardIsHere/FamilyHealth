@@ -1,6 +1,6 @@
 import { Router, type Request, type Response } from "express";
 import { randomBytes } from "node:crypto";
-import { CreateFamilyInput, CreateMemberInput, CreateInviteInput, UpdateMedicalInput, UpdateRoleInput, type PeopleDto, UpdateMemberInput, type EmergencyContact, type MedicalInfoDto } from "@familyhealth/shared";
+import { CreateFamilyInput, CreateMemberInput, CreateInviteInput, UpdateMedicalInput, UpdateRoleInput, type PeopleDto, UpdateMemberInput, UpdateLanguageInput, type EmergencyContact, type Lang, type MedicalInfoDto } from "@familyhealth/shared";
 import { prisma } from "./db.js";
 import { requireAuth, requireFamilyRole, requireMemberRole } from "./middleware.js";
 import { generateVaccinationsForChild } from "./vaccinations.js";
@@ -193,6 +193,15 @@ membersRouter.patch("/:memberId", requireMemberRole("ADMIN"), async (req, res) =
   res.json(toMemberDto(member));
 });
 
+// The language Member Mode speaks to this person. It is theirs to choose: a caregiver can
+// set it, and so can the person on their own login. Viewers only look.
+membersRouter.patch("/:memberId/language", requireMemberRole("ADMIN", "CAREGIVER", "MEMBER"), async (req, res) => {
+  const input = UpdateLanguageInput.safeParse(req.body ?? {});
+  if (!input.success) return res.status(400).json({ error: "Choose English or Hindi" });
+  const member = await prisma.memberProfile.update({ where: { id: String(req.params.memberId) }, data: { language: input.data.language } });
+  res.json(toMemberDto(member));
+});
+
 // Blood group, allergies, conditions and emergency contacts: anyone caring for the
 // person can keep these right, not only the admin.
 membersRouter.patch("/:memberId/medical", requireMemberRole("ADMIN", "CAREGIVER"), async (req, res) => {
@@ -257,6 +266,7 @@ type MemberRow = {
   isManaged: boolean;
   timezone: string;
   avatarStyle: string | null;
+  language: string;
   bloodGroup: string | null;
   allergies: string | null;
   conditions: string | null;
@@ -280,6 +290,7 @@ export function toMemberDto(m: MemberRow) {
     isManaged: m.isManaged,
     timezone: m.timezone,
     avatarStyle: m.avatarStyle,
+    language: (m.language === "hi" ? "hi" : "en") as Lang,
     medical,
   };
 }

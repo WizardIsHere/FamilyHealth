@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { View, Text, Pressable, RefreshControl, useWindowDimensions, Platform, BackHandler } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
-import { useMemberDoses, useMember, useDoseAction, useAppointments, useReadings } from "../api/hooks";
+import { useMemberDoses, useMember, useDoseAction, useAppointments, useReadings, useSetMemberLanguage } from "../api/hooks";
 import { useSession } from "../stores/session";
 import { useTheme } from "../theme/useTheme";
 import { space, slotHues, memberTouch } from "../theme/tokens";
@@ -9,11 +9,11 @@ import { todayDay, clock, dayParts, slotOf, WEEKDAYS, MONTHS } from "../lib/date
 import { DoseRow, doseState } from "../components/rows";
 import { Art, formArt } from "../components/Art";
 import { TearOffLeaf } from "../components/calendar";
-import { Screen, SectionHead, T, Button, SkeletonRows, ErrorRetry, EmptyState } from "../ui";
+import { Screen, SectionHead, T, Button, SkeletonRows, ErrorRetry, EmptyState, Segmented } from "../ui";
 import { amountText, doseSentence } from "../lib/doseWords";
 import { speak, stopSpeaking, useSpeech } from "../lib/speech";
-import { useTr } from "../stores/lang";
-import { MONTHS_HI, SPEECH_LANG, WEEKDAYS_HI, greetingKey } from "../lib/i18n";
+import { useLang } from "../stores/lang";
+import { LANGS, MONTHS_HI, SPEECH_LANG, WEEKDAYS_HI, greetingKey, translate, type Lang } from "../lib/i18n";
 
 /** Display size that keeps the longest word of a medicine name on one line inside the next-dose card. */
 function nameSize(name: string, screenWidth: number) {
@@ -29,11 +29,15 @@ export default function MemberMode() {
   const memberId = params.memberId ?? memberModeId ?? undefined;
   const { t, font, dark } = useTheme();
   const today = todayDay();
-  const { member } = useMember(memberId);
+  const { member, family } = useMember(memberId);
   const doses = useMemberDoses(memberId, today);
   const act = useDoseAction();
   const { width } = useWindowDimensions();
-  const { lang, tr } = useTr();
+  // The person's own language; until their profile is in, the one this phone remembers.
+  const remembered = useLang((s) => s.lang);
+  const lang: Lang = member?.language ?? remembered;
+  const tr = (key: Parameters<typeof translate>[1], vars?: Record<string, string | number>) => translate(lang, key, vars);
+  const setLanguage = useSetMemberLanguage(memberId);
   const appts = useAppointments(memberId);
   // Someone who has checked their blood pressure or sugar this month gets a button to write it down.
   const bp = useReadings(memberId, "BP", 30);
@@ -170,6 +174,13 @@ export default function MemberMode() {
       <View style={{ marginTop: space(6) }}>
         <Button label={tr("myCard")} icon="urgent" variant="secondary" big onPress={() => router.push({ pathname: "/emergency", params: { memberId } })} />
       </View>
+
+      {family && family.role !== "VIEWER" ? (
+        <View style={{ marginTop: space(10) }}>
+          <T v="caption" muted>भाषा · Language</T>
+          <Segmented big options={LANGS.map((l) => ({ key: l.key, label: l.native }))} value={lang} onChange={(l) => l !== lang && setLanguage.mutate(l)} />
+        </View>
+      ) : null}
 
       <Pressable
         onLongPress={exit}

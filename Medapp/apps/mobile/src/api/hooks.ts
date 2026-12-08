@@ -18,6 +18,7 @@ import type {
   UpdateMedicalInput,
   PeopleDto,
   Role,
+  Lang,
 } from "@familyhealth/shared";
 import { api } from "./client";
 import { useSession } from "../stores/session";
@@ -292,6 +293,26 @@ export function useUpdateMedical(memberId: string) {
   return useMutation({
     mutationFn: (input: UpdateMedicalInput) => api.patch<MemberProfileDto>(`/members/${memberId}/medical`, input),
     onSuccess: () => qc.invalidateQueries({ queryKey: keys.families }),
+  });
+}
+
+/** The language Member Mode and read-aloud speak to this person; the switch shows at once. */
+export function useSetMemberLanguage(memberId: string | undefined) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (language: Lang) => api.patch<MemberProfileDto>(`/members/${memberId}/language`, { language }),
+    onMutate: async (language) => {
+      await qc.cancelQueries({ queryKey: keys.families });
+      const before = qc.getQueryData<FamilyDto[]>(keys.families);
+      qc.setQueryData<FamilyDto[]>(keys.families, (fs) =>
+        fs?.map((f) => ({ ...f, members: f.members.map((m) => (m.id === memberId ? { ...m, language } : m)) }))
+      );
+      return { before };
+    },
+    onError: (_e, _l, ctx) => {
+      if (ctx?.before) qc.setQueryData(keys.families, ctx.before);
+    },
+    onSettled: () => qc.invalidateQueries({ queryKey: keys.families }),
   });
 }
 

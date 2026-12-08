@@ -22,6 +22,7 @@ import { DemoStage } from "../components/DemoStage";
 import { BootScreen } from "../components/BootScreen";
 import { bootDone } from "../lib/boot";
 import { OfflineSync } from "../components/OfflineSync";
+import { LanguageSync } from "../components/LanguageSync";
 import { UndoBar } from "../components/UndoBar";
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 30_000, retry: 1 } } });
@@ -115,6 +116,7 @@ export default function RootLayout() {
         <UndoBar />
         <DoseReminders />
         <OfflineSync />
+        <LanguageSync />
         <MemberModeGuard />
         </DemoStage>
       </QueryClientProvider>

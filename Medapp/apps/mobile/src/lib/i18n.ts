@@ -1,3 +1,5 @@
+import type { FamilyDto } from "@familyhealth/shared";
+
 // Hindi for Member Mode, the screen a parent reads. English stays the default; the rest
 // of the app is English for now. Every key must exist in both languages (a test checks).
 export type Lang = "en" | "hi";
@@ -74,3 +76,12 @@ export const MONTHS_HI = ["जनवरी", "फ़रवरी", "मार्
 
 /** The voice for read-aloud: the phone's own Hindi or Indian English. */
 export const SPEECH_LANG: Record<Lang, string> = { en: "en-IN", hi: "hi-IN" };
+
+/** Whose phone this is, as far as language goes: the person in Member Mode, or a parent on their own login. */
+export function personLanguage(families: FamilyDto[], memberModeId: string | null): Lang {
+  const find = (id: string | null) => families.flatMap((f) => f.members).find((m) => m.id === id);
+  if (memberModeId) return find(memberModeId)?.language ?? "en";
+  // A login that only ever sees its own page belongs to that person.
+  if (families.length && families.every((f) => f.role === "MEMBER")) return find(families[0].myMemberId)?.language ?? "en";
+  return "en"; // a caregiver's phone: the screens are English, and so is the greeting
+}

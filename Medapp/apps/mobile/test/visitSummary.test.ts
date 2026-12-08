@@ -6,7 +6,7 @@ import { buildVisitSummary, visitSummaryHtml } from "../src/lib/visitSummary.ts"
 const now = new Date(2026, 11, 7, 12).getTime();
 const at = (d: number, h: number, m = 0) => new Date(2026, 11, d, h, m).toISOString();
 const member: MemberProfileDto = {
-  id: "m", familyId: "f", name: "Appa", dob: "1953-09-02", sex: "MALE", relation: "Father", isManaged: true, timezone: "Asia/Kolkata", avatarStyle: null,
+  id: "m", familyId: "f", name: "Appa", dob: "1953-09-02", sex: "MALE", relation: "Father", isManaged: true, timezone: "Asia/Kolkata", avatarStyle: null, language: "en",
   medical: { bloodGroup: "O+", allergies: "None known", conditions: "High blood pressure", contacts: [] },
 };
 const med: MedicationDto = {

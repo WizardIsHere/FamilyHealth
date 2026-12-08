@@ -369,15 +369,15 @@
         var now = new Date();
         var h = now.getHours() + now.getMinutes() / 60;
 
-        // The saved sign-in, as the app stored it. The language setting covers Member Mode only
-        // (the caregiver's screens are in English), and a phone in Member Mode is the parent's,
-        // so it is greeted in that language without the caregiver's name.
+        // The language of the person this phone belongs to, as the app last remembered it (see
+        // LanguageSync): theirs in Member Mode or on a parent's own login, English on a
+        // caregiver's phone. In Member Mode the saved sign-in is the caregiver's, so no name.
         var hindi = false;
         var first = "";
         try {
+          hindi = localStorage.getItem("familyhealth.personLang") === "hi";
           var saved = JSON.parse(localStorage.getItem("familyhealth.session") || "null");
-          if (saved && saved.memberMode) hindi = localStorage.getItem("familyhealth.lang") === "hi";
-          else if (saved && saved.user && typeof saved.user.name === "string")
+          if (saved && !saved.memberMode && saved.user && typeof saved.user.name === "string")
             first = saved.user.name.trim().split(/\s+/)[0].slice(0, 16);
         } catch (e) {}
 

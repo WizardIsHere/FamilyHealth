@@ -5,7 +5,7 @@ import { daySummary } from "../src/lib/summary.ts";
 
 const member = (id: string, name: string) => ({
   id, name, familyId: "f", familyName: "Iyer family (demo)", dob: "1957-03-14", sex: "FEMALE" as const, relation: "Mother",
-  isManaged: true, timezone: "Asia/Kolkata", avatarStyle: null, role: "ADMIN" as const, status: "green" as const,
+  isManaged: true, timezone: "Asia/Kolkata", avatarStyle: null, language: "en" as const, role: "ADMIN" as const, status: "green" as const,
   dosesToday: { total: 0, taken: 0, missed: 0 },
 });
 const local = (h: number) => new Date(2026, 11, 7, h).toISOString();

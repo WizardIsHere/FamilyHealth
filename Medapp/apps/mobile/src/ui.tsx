@@ -593,7 +593,7 @@ export function Toggle({ label, detail, value, onChange }: { label: string; deta
 }
 
 /** Ruled segmented control for switching views within a screen. */
-export function Segmented<K extends string>({ options, value, onChange }: { options: { key: K; label: string }[]; value: K; onChange: (k: K) => void }) {
+export function Segmented<K extends string>({ options, value, onChange, big }: { options: { key: K; label: string }[]; value: K; onChange: (k: K) => void; big?: boolean }) {
   const { t, font, fontScale } = useTheme();
   return (
     <View accessibilityRole="tablist" style={{ flexDirection: "row", backgroundColor: t.paperSunk, borderRadius: radius.pill, padding: 4, marginTop: space(4) }}>
@@ -605,9 +605,9 @@ export function Segmented<K extends string>({ options, value, onChange }: { opti
             onPress={() => onChange(o.key)}
             accessibilityRole="tab"
             accessibilityState={{ selected: on }}
-            style={{ flex: 1, minHeight: 40, borderRadius: radius.pill, backgroundColor: on ? t.blue : "transparent", alignItems: "center", justifyContent: "center" }}
+            style={{ flex: 1, minHeight: big ? memberTouch : 40, borderRadius: radius.pill, backgroundColor: on ? t.blue : "transparent", alignItems: "center", justifyContent: "center" }}
           >
-            <Text style={{ color: on ? t.onBlue : t.ink, fontFamily: font.semibold, fontSize: 15 * Math.min(fontScale, 1.2) }}>{o.label}</Text>
+            <Text style={{ color: on ? t.onBlue : t.ink, fontFamily: font.semibold, fontSize: (big ? 20 : 15) * Math.min(fontScale, 1.2) }}>{o.label}</Text>
           </Pressable>
         );
       })}

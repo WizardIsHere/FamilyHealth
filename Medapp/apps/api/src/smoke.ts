@@ -191,6 +191,18 @@ assert.equal((await send("PATCH", `/members/${member.body.id}/medical`, vt, medi
 assert.equal((await call(`/families/${fam.body.id}/invites`, {}, vt)).status, 403, "viewer can't invite");
 assert.equal((await call(`/families/${fam.body.id}/people`, undefined, vt)).status, 403, "viewer can't see the people list");
 
+// Each person's language: a caregiver or the person sets it; a viewer can't; only English or Hindi.
+const setLang = (tok: string, id: string, language: string) => send("PATCH", `/members/${id}/language`, tok, { language });
+const hiRes = await setLang(token, member.body.id, "hi");
+assert.equal(hiRes.status, 200, "admin sets a member's language");
+assert.equal((await hiRes.json()).language, "hi", "the language comes back");
+const withLang = await call("/families", undefined, token);
+assert.equal(withLang.body[0].members.find((m: { id: string }) => m.id === member.body.id).language, "hi", "the family list carries the language");
+assert.equal((await setLang(token, member.body.id, "fr")).status, 400, "only English or Hindi");
+assert.equal((await setLang(vt, member.body.id, "en")).status, 403, "viewer can't change a language");
+assert.equal((await setLang(reg3.body.accessToken, member.body.id, "en")).status, 200, "the person sets their own language");
+assert.equal((await setLang(reg3.body.accessToken, second.body.id, "hi")).status, 403, "but not someone else's");
+
 const people = await call(`/families/${fam.body.id}/people`, undefined, token);
 assert.equal(people.status, 200, "admin lists people");
 const roleOf = (name: string) => people.body.people.find((x: { name: string }) => x.name === name);

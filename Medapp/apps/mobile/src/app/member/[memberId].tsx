@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { View, Pressable, RefreshControl } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
-import { useMember, useMemberDoses, useMedications, useReports, useTrends, useVaccinations, useOverview, useAppointments } from "../../api/hooks";
+import { useMember, useMemberDoses, useMedications, useReports, useTrends, useVaccinations, useOverview, useAppointments, useSetMemberLanguage } from "../../api/hooks";
 import { useSession } from "../../stores/session";
 import { useTheme } from "../../theme/useTheme";
 import { space, tiles } from "../../theme/tokens";
@@ -19,7 +19,8 @@ import type { MedicalInfoDto } from "@familyhealth/shared";
 import { missingEmergencyInfo } from "../../lib/emergency";
 import { AppointmentsSection } from "../../components/appointments";
 import { ReadingsSummary } from "../../components/readings";
-import { Screen, TopBar, SectionHead, T, Row, EmptyState, SkeletonRows, ErrorRetry, Button, IconTile, ArtDisc } from "../../ui";
+import { Screen, TopBar, SectionHead, T, Row, EmptyState, SkeletonRows, ErrorRetry, Button, IconTile, ArtDisc, Segmented } from "../../ui";
+import { LANGS } from "../../lib/i18n";
 
 const SEX = { MALE: "Male", FEMALE: "Female", OTHER: "" } as const;
 
@@ -47,6 +48,7 @@ export default function MemberScreen() {
   const summary = useOverview(todayDay()).data?.members.find((m) => m.id === memberId);
   const [invite, setInvite] = useState(false);
   const hue = useHue(memberId);
+  const setLanguage = useSetMemberLanguage(memberId);
 
   if (isPending) return <Screen><TopBar /><SkeletonRows rows={6} /></Screen>;
   if (isError || !member || !family)
@@ -232,6 +234,13 @@ export default function MemberScreen() {
         title={`Open Member Mode for ${first}`}
         subtitle="Large type, today only, one big button per dose"
       />
+      {canEdit || family.role === "MEMBER" ? (
+        <View style={{ marginTop: space(4) }}>
+          <T v="strong">Language</T>
+          <T v="small" muted>{`What Member Mode and read-aloud speak to ${first}`}</T>
+          <Segmented options={LANGS.map((l) => ({ key: l.key, label: l.native }))} value={member.language} onChange={(l) => l !== member.language && setLanguage.mutate(l)} />
+        </View>
+      ) : null}
       {family.role === "ADMIN" && member.isManaged ? (
         <Row
           onPress={() => setInvite(true)}
