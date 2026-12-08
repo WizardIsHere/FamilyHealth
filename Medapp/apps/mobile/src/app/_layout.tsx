@@ -16,6 +16,9 @@ import {
 import { useSession } from "../stores/session";
 import { color } from "../theme/tokens";
 import { DoseReminders } from "../hooks/useDoseReminders";
+import { useLang } from "../stores/lang";
+import { DemoStage } from "../components/DemoStage";
+import { OfflineSync } from "../components/OfflineSync";
 import { UndoBar } from "../components/UndoBar";
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 30_000, retry: 1 } } });
@@ -56,6 +59,9 @@ function MemberModeGuard() {
 
 export default function RootLayout() {
   const hydrate = useSession((s) => s.hydrate);
+  useEffect(() => {
+    useLang.getState().hydrate();
+  }, []);
   const scheme = useColorScheme() === "dark" ? "dark" : "light";
   const t = color[scheme];
   const [fontsLoaded] = useFonts({
@@ -85,6 +91,7 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <QueryClientProvider client={queryClient}>
         <StatusBar style={scheme === "dark" ? "light" : "dark"} />
+        <DemoStage>
         <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: t.paper } }}>
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="add-member" options={{ presentation: "modal" }} />
@@ -98,7 +105,9 @@ export default function RootLayout() {
         </Stack>
         <UndoBar />
         <DoseReminders />
+        <OfflineSync />
         <MemberModeGuard />
+        </DemoStage>
       </QueryClientProvider>
     </SafeAreaProvider>
   );

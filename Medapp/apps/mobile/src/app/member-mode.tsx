@@ -12,6 +12,8 @@ import { TearOffLeaf } from "../components/calendar";
 import { Screen, SectionHead, T, Button, SkeletonRows, ErrorRetry, EmptyState } from "../ui";
 import { amountText, doseSentence } from "../lib/doseWords";
 import { speak, stopSpeaking, useSpeech } from "../lib/speech";
+import { useTr } from "../stores/lang";
+import { MONTHS_HI, SPEECH_LANG, WEEKDAYS_HI } from "../lib/i18n";
 
 /** Display size that keeps the longest word of a medicine name on one line inside the next-dose card. */
 function nameSize(name: string, screenWidth: number) {
@@ -20,9 +22,9 @@ function nameSize(name: string, screenWidth: number) {
   return Math.max(32, Math.min(56, Math.floor(inner / (longest * 0.6))));
 }
 
-function greeting() {
+function greetingKey() {
   const h = new Date().getHours();
-  return h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
+  return h < 12 ? "morning" : h < 17 ? "afternoon" : "evening";
 }
 
 // Member Mode: one person, today only, large type, one big button per dose.
@@ -36,6 +38,7 @@ export default function MemberMode() {
   const doses = useMemberDoses(memberId, today);
   const act = useDoseAction();
   const { width } = useWindowDimensions();
+  const { lang, tr } = useTr();
   const appts = useAppointments(memberId);
   // Someone who has checked their blood pressure or sugar this month gets a button to write it down.
   const bp = useReadings(memberId, "BP", 30);
@@ -67,12 +70,12 @@ export default function MemberMode() {
   const speaking = useSpeech((s) => s.speaking);
   const autoRead = useSpeech((s) => s.autoRead);
   const sentence = next
-    ? doseSentence(next, { dueNow: doseState(next) === "PENDING", time: `${clock(next.dueAt).time} ${clock(next.dueAt).meridiem}` })
+    ? doseSentence(next, { dueNow: doseState(next) === "PENDING", time: `${clock(next.dueAt).time} ${clock(next.dueAt).meridiem}`, lang })
     : null;
 
   // Opened from a dose reminder: say the dose once, so nobody has to read small print first.
   useEffect(() => {
-    if (sentence && autoRead && useSpeech.getState().takeAutoRead()) speak(sentence);
+    if (sentence && autoRead && useSpeech.getState().takeAutoRead()) speak(sentence, SPEECH_LANG[lang]);
   }, [sentence, autoRead]);
   useEffect(() => stopSpeaking, []);
 
@@ -86,9 +89,9 @@ export default function MemberMode() {
       <View style={{ flexDirection: "row", alignItems: "center", gap: space(4), paddingTop: space(3), paddingBottom: space(2) }}>
         <TearOffLeaf day={today} width={104} />
         <View style={{ flex: 1 }}>
-          <T v="title" numberOfLines={3}>{`${greeting()}${first ? `, ${first}` : ""}`}</T>
+          <T v="title" numberOfLines={3}>{`${tr(greetingKey())}${first ? `, ${first}` : ""}`}</T>
           <Text style={{ fontFamily: font.cSemibold, fontSize: 20, letterSpacing: 2, color: dow === 0 ? t.red : t.inkMuted, textTransform: "uppercase", marginTop: 4 }}>
-            {`${WEEKDAYS[dow]}, ${MONTHS[m]}`}
+            {lang === "hi" ? `${WEEKDAYS_HI[dow]}, ${MONTHS_HI[m]}` : `${WEEKDAYS[dow]}, ${MONTHS[m]}`}
           </Text>
         </View>
       </View>
@@ -98,13 +101,13 @@ export default function MemberMode() {
       ) : doses.isError ? (
         <ErrorRetry onRetry={() => doses.refetch()} />
       ) : list.length === 0 ? (
-        <EmptyState art="pill" title="No medicines today" text="When your family adds your medicines, they will show here." />
+        <EmptyState art="pill" title={tr("noMedsTitle")} text={tr("noMedsText")} />
       ) : (
         <>
           {next && sh ? (
             <View accessibilityLiveRegion="polite" style={{ marginTop: space(4), padding: space(5), borderRadius: 28, backgroundColor: sh.tint }}>
               <Text accessibilityRole="header" style={{ fontFamily: font.cBold, fontSize: 22, letterSpacing: 2.4, textTransform: "uppercase", color: sh.ink }}>
-                {doseState(next) === "PENDING" ? "Take now" : "Next medicine"}
+                {doseState(next) === "PENDING" ? tr("takeNow") : tr("nextMedicine")}
               </Text>
               <View style={{ flexDirection: "row", alignItems: "center", gap: space(3) }}>
                 <Text style={{ flex: 1, fontFamily: font.cBold, fontSize: 64, lineHeight: 68, color: t.ink, marginTop: space(2), fontVariant: ["tabular-nums"] }}>
@@ -120,30 +123,30 @@ export default function MemberMode() {
               <Button
                 variant="secondary"
                 icon={speaking ? "stop" : "speaker"}
-                label={speaking ? "Stop reading" : "Read aloud"}
+                label={speaking ? tr("stopReading") : tr("readAloud")}
                 accessibilityLabel={speaking ? "Stop reading" : `Read aloud: ${next.medicationName}`}
-                onPress={() => (speaking ? stopSpeaking() : sentence && speak(sentence))}
+                onPress={() => (speaking ? stopSpeaking() : sentence && speak(sentence, SPEECH_LANG[lang]))}
               />
               {doseState(next) === "PENDING" ? (
                 <Button
-                  label="I took it"
+                  label={tr("tookIt")}
                   icon="check"
                   big
                   loading={act.isPending && act.variables?.id === next.id}
                   onPress={() => act.mutate({ id: next.id, action: "take" })}
                 />
               ) : (
-                <T color={sh.ink} style={{ marginTop: space(3) }}>Nothing to take right now. This page will show the button when it is time.</T>
+                <T color={sh.ink} style={{ marginTop: space(3) }}>{tr("nothingNow")}</T>
               )}
             </View>
           ) : (
             <View style={{ marginTop: space(4), padding: space(5), flexDirection: "row", gap: space(4), alignItems: "center", borderRadius: 28, backgroundColor: t.greenTint }}>
               <Art name="party_popper" size={72} />
-              <T v="title" style={{ flex: 1 }}>Nothing left to take today</T>
+              <T v="title" style={{ flex: 1 }}>{tr("allDone")}</T>
             </View>
           )}
 
-          <SectionHead title="Today" meta={`${taken} of ${list.length} taken`} />
+          <SectionHead title={tr("today")} meta={tr("takenOf", { a: taken, b: list.length })} />
           {list.map((dose) => (
             <DoseRow key={dose.id} dose={dose} />
           ))}
@@ -154,7 +157,7 @@ export default function MemberMode() {
         <View accessible accessibilityLabel={`Doctor today at ${clock(visit.startsAt).time} ${clock(visit.startsAt).meridiem}: ${visit.doctor}${visit.place ? `, ${visit.place}` : ""}`} style={{ marginTop: space(6), padding: space(5), flexDirection: "row", gap: space(4), alignItems: "center", borderRadius: 28, backgroundColor: t.blueTint }}>
           <Art name="stethoscope" size={64} />
           <View style={{ flex: 1 }}>
-            <Text style={{ fontFamily: font.cBold, fontSize: 20, letterSpacing: 2.2, textTransform: "uppercase", color: t.blue }}>Doctor today</Text>
+            <Text style={{ fontFamily: font.cBold, fontSize: 20, letterSpacing: 2.2, textTransform: "uppercase", color: t.blue }}>{tr("doctorToday")}</Text>
             <Text style={{ fontFamily: font.cBold, fontSize: 44, lineHeight: 48, color: t.ink, fontVariant: ["tabular-nums"] }}>
               {clock(visit.startsAt).time}
               <Text style={{ fontSize: 22, color: t.inkMuted }}>{` ${clock(visit.startsAt).meridiem}`}</Text>
@@ -165,12 +168,12 @@ export default function MemberMode() {
         </View>
       ) : null}
 
-      {bp.data?.length || sugar.data?.length ? <SectionHead title="Write it down" /> : null}
-      {bp.data?.length ? <Button label="My blood pressure" icon="plus" variant="secondary" big onPress={() => writeDown("BP")} /> : null}
-      {sugar.data?.length ? <Button label="My blood sugar" icon="plus" variant="secondary" big onPress={() => writeDown("SUGAR")} /> : null}
+      {bp.data?.length || sugar.data?.length ? <SectionHead title={tr("writeDown")} /> : null}
+      {bp.data?.length ? <Button label={tr("myBp")} icon="plus" variant="secondary" big onPress={() => writeDown("BP")} /> : null}
+      {sugar.data?.length ? <Button label={tr("mySugar")} icon="plus" variant="secondary" big onPress={() => writeDown("SUGAR")} /> : null}
 
       <View style={{ marginTop: space(6) }}>
-        <Button label="My emergency card" icon="urgent" variant="secondary" big onPress={() => router.push({ pathname: "/emergency", params: { memberId } })} />
+        <Button label={tr("myCard")} icon="urgent" variant="secondary" big onPress={() => router.push({ pathname: "/emergency", params: { memberId } })} />
       </View>
 
       <Pressable
@@ -183,7 +186,7 @@ export default function MemberMode() {
         onAccessibilityAction={exit}
         style={({ pressed }) => ({ marginTop: space(12), minHeight: memberTouch, alignItems: "center", justifyContent: "center", borderTopWidth: 1, borderColor: t.rule, opacity: pressed ? 0.5 : 1 })}
       >
-        <T v="small" muted>Family member? Press and hold here to exit Member Mode</T>
+        <T v="small" muted>{tr("exitHint")}</T>
       </Pressable>
     </Screen>
   );

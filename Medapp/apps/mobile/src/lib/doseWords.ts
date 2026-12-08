@@ -8,6 +8,20 @@ const NOUNS: Record<string, [string, string]> = {
   injection: ["injection", "injections"],
 };
 
+const NOUNS_HI: Record<string, string> = { capsule: "कैप्सूल", syrup: "खुराक", drops: "बूँद", inhaler: "फुहार", injection: "इंजेक्शन" };
+const UNITS_HI: [RegExp, string][] = [[/^mcg$|^µg$/i, "माइक्रोग्राम"], [/^mg$/i, "मिलीग्राम"], [/^ml$/i, "मिलीलीटर"], [/^iu$/i, "यूनिट"], [/^g$/i, "ग्राम"]];
+
+/** Hindi, for the voice: "1 गोली", "2 कैप्सूल". */
+export function amountTextHi(quantity: number | undefined, form?: string | null): string {
+  const n = quantity && quantity > 0 ? quantity : 1;
+  return `${n} ${NOUNS_HI[(form ?? "").toLowerCase()] ?? "गोली"}`;
+}
+
+/** "500 mg" to "500 मिलीग्राम". */
+export function spokenStrengthHi(strength: string): string {
+  return strength.replace(/(\d+(?:\.\d+)?)\s*(mcg|µg|mg|ml|iu|g)\b/gi, (_m, num: string, unit: string) => `${num} ${UNITS_HI.find(([re]) => re.test(unit))![1]}`).replace(/\s*\/\s*/g, " प्रति ");
+}
+
 /** "1 tablet", "2 capsules", "3 drops": the amount in the medicine's own unit. */
 export function amountText(quantity: number | undefined, form?: string | null): string {
   const n = quantity && quantity > 0 ? quantity : 1;
@@ -45,7 +59,13 @@ type SpokenDose = { medicationName: string; strength?: string | null; quantity?:
  * What Member Mode reads aloud. `dueNow` picks "It's time for…" over "Your next
  * medicine is…", and `time` is the already formatted due time ("8:00 PM").
  */
-export function doseSentence(dose: SpokenDose, opts: { dueNow: boolean; time: string }): string {
+export function doseSentence(dose: SpokenDose, opts: { dueNow: boolean; time: string; lang?: "en" | "hi" }): string {
+  if (opts.lang === "hi") {
+    const what = [dose.medicationName, dose.strength ? spokenStrengthHi(dose.strength) : null].filter(Boolean).join(", ");
+    const opening = opts.dueNow ? `अब आपकी दवा का समय है: ${what}।` : `आपकी अगली दवा ${what} है, समय ${opts.time}।`;
+    // The family's own note (e.g. "After food") is in the language they wrote it in; read it as written.
+    return [opening, `${amountTextHi(dose.quantity, dose.form)} लें।`, sentence(dose.instructions ?? "")].filter(Boolean).join(" ");
+  }
   const what = [dose.medicationName, dose.strength ? spokenStrength(dose.strength) : null].filter(Boolean).join(", ");
   const opening = opts.dueNow ? `It's time for your ${what}.` : `Your next medicine is ${what}, at ${opts.time}.`;
   return [opening, `Take ${amountText(dose.quantity, dose.form)}.`, sentence(dose.instructions ?? "")].filter(Boolean).join(" ");

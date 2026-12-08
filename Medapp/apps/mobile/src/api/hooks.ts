@@ -20,6 +20,8 @@ import type {
 import { api } from "./client";
 import { useSession } from "../stores/session";
 import { useUndo } from "../stores/undo";
+import { useOffline } from "../stores/offline";
+import { isNetworkError } from "../lib/offlineQueue";
 
 export const keys = {
   overview: (day: string) => ["overview", day] as const,
@@ -120,7 +122,7 @@ export type DoseAction = "take" | "skip" | "undo";
 type DoseActionVars = { id: string; action: DoseAction; takenAt?: string; note?: string };
 
 /** Everything that shows doses, refetched after one changes. */
-function refreshDoses(qc: ReturnType<typeof useQueryClient>) {
+export function refreshDoses(qc: ReturnType<typeof useQueryClient>) {
   qc.invalidateQueries({ queryKey: ["overview"] });
   qc.invalidateQueries({ queryKey: ["doses"] });
   qc.invalidateQueries({ queryKey: ["medications"] });
@@ -154,13 +156,21 @@ export function useDoseAction() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async ({ id, action, takenAt, note }: DoseActionVars) => {
-      if (action === "undo") await inflight.get(id)?.catch(() => {});
+      if (action === "undo") {
+        await inflight.get(id)?.catch(() => {});
+        if (useOffline.getState().remove(id)) return; // never left the phone: nothing to undo on the server
+      }
       // In Member Mode the person is marking their own dose, whoever's account the phone uses.
-      const body = action === "undo" ? undefined : { takenAt, note: note || undefined, self: useSession.getState().memberMode || undefined };
+      const self = useSession.getState().memberMode || undefined;
+      const body = action === "undo" ? undefined : { takenAt, note: note || undefined, self };
       const request = api.post(`/doses/${id}/${action}`, body);
       inflight.set(id, request);
       try {
         return await request;
+      } catch (e) {
+        // No signal: keep the tap, with its real time, and send it when we're back online.
+        if (action === "undo" || !isNetworkError(e)) throw e;
+        useOffline.getState().add({ doseId: id, action, at: takenAt ?? new Date().toISOString(), note: note || undefined, self, name: cachedDoseName(qc, id) });
       } finally {
         if (inflight.get(id) === request) inflight.delete(id);
       }
@@ -188,7 +198,10 @@ export function useDoseAction() {
       ctx?.snapshots.forEach(([key, data]) => qc.setQueryData(key, data));
       useUndo.getState().clear(id);
     },
-    onSettled: () => refreshDoses(qc),
+    // Offline, a refetch would only fail; the optimistic state stays until the queue is sent.
+    onSettled: () => {
+      if (useOffline.getState().items.length === 0) refreshDoses(qc);
+    },
   });
 }
 

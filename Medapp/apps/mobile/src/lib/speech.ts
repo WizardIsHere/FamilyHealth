@@ -4,7 +4,7 @@ import { create } from "zustand";
 // Read-aloud for Member Mode. Uses the phone's own text-to-speech (the browser's on
 // the web), so nothing leaves the device. Indian English first; the system falls back
 // to its default English voice if that isn't installed.
-const VOICE = { language: "en-IN", rate: 0.9, pitch: 1 } as const;
+const VOICE = { rate: 0.9, pitch: 1 } as const;
 
 type SpeechState = {
   speaking: boolean;
@@ -25,11 +25,11 @@ export const useSpeech = create<SpeechState>((set, get) => ({
   },
 }));
 
-export function speak(text: string) {
+export function speak(text: string, language = "en-IN") {
   Speech.stop();
   const done = () => useSpeech.setState({ speaking: false });
   useSpeech.setState({ speaking: true });
-  Speech.speak(text, { ...VOICE, onDone: done, onStopped: done, onError: done });
+  Speech.speak(text, { ...VOICE, language, onDone: done, onStopped: done, onError: done });
 }
 
 export function stopSpeaking() {

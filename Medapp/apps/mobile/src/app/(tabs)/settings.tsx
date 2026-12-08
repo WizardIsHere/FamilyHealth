@@ -9,9 +9,13 @@ import { useSession } from "../../stores/session";
 import { useTheme } from "../../theme/useTheme";
 import { space, tiles } from "../../theme/tokens";
 import { MemberAvatar } from "../../components/MemberAvatar";
-import { Screen, PageTitle, SectionHead, T, Row, Sheet, Button, Avatar, InlineError, Notice, IconTile } from "../../ui";
+import { Screen, PageTitle, SectionHead, T, Row, Sheet, Button, Avatar, InlineError, Notice, IconTile, Segmented } from "../../ui";
+import { LANGS } from "../../lib/i18n";
+import { useLang } from "../../stores/lang";
 
 export default function Settings() {
+  const lang = useLang((s) => s.lang);
+  const setLang = useLang((s) => s.set);
   const { t } = useTheme();
   const qc = useQueryClient();
   const { user, signOut, setMemberMode } = useSession();
@@ -75,6 +79,11 @@ export default function Settings() {
         subtitle="Large type and one big button per medicine. Set this phone up for one person."
         accessibilityLabel="Turn on Member Mode"
       />
+
+      <SectionHead title="Language" meta="Member Mode and read-aloud" />
+      <View style={{ marginTop: space(3) }}>
+        <Segmented options={LANGS.map((l) => ({ key: l.key, label: l.native }))} value={lang} onChange={setLang} />
+      </View>
 
       <SectionHead title="Your data" />
       <Row

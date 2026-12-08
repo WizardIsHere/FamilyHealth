@@ -28,3 +28,11 @@ test("doseSentence says what, how much and any instruction", () => {
     "Your next medicine is Metformin, 500 milligrams, at 8:00 PM. Take 1 tablet."
   );
 });
+
+test("the Hindi sentence names the medicine, strength and amount", () => {
+  assert.equal(
+    doseSentence({ medicationName: "Metformin", strength: "500 mg", quantity: 2, form: "Tablet" }, { dueNow: true, time: "8:00 PM", lang: "hi" }),
+    "अब आपकी दवा का समय है: Metformin, 500 मिलीग्राम। 2 गोली लें।"
+  );
+  assert.match(doseSentence({ medicationName: "Calpol", strength: "5 ml", form: "Syrup" }, { dueNow: false, time: "9:00 AM", lang: "hi" }), /अगली दवा Calpol, 5 मिलीलीटर है, समय 9:00 AM/);
+});

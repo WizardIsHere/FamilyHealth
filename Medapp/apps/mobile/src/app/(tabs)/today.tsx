@@ -9,6 +9,7 @@ import { todayDay, slotOf, relativeDay, addDays, type Slot } from "../../lib/dat
 import { DateHeader, DateStrip, SlotHead, type TallyMark } from "../../components/calendar";
 import { DoseRow, AlertRow, doseState } from "../../components/rows";
 import { AppointmentRow, openAppointment } from "../../components/appointments";
+import { GettingStarted } from "../../components/GettingStarted";
 import { Art } from "../../components/Art";
 import { useHue } from "../../components/MemberAvatar";
 import { Screen, SectionHead, T, Button, EmptyState, SkeletonRows, ErrorRetry, Row, Notice, ArtDisc } from "../../ui";
@@ -91,6 +92,8 @@ export default function Today() {
         <FirstRun />
       ) : data ? (
         <>
+          {isToday ? <GettingStarted data={data} /> : null}
+
           {isToday && data.alerts.length > 0 ? (
             <View>
               <SectionHead title="Needs attention" count={data.alerts.length} />
