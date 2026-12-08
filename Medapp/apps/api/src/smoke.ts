@@ -216,6 +216,12 @@ assert.equal((await call(`/invites/${pending.body.code}/accept`, {}, reg2.body.a
 assert.equal((await send("DELETE", `/families/${fam.body.id}/people/${roleOf("Wife Viewer").membershipId}`, token)).status, 204, "admin removes someone");
 assert.equal((await call(`/members/${member.body.id}/doses`, undefined, vt)).status, 403, "removal cuts access at once, with the same token");
 
+// A token for a deleted account is signed out, not "no families yet".
+const gone = await call("/auth/register", { email: `gone${email}`, password: "password123", name: "Gone Soon" });
+assert.equal((await call("/families", undefined, gone.body.accessToken)).status, 200, "a new account has an empty family list");
+assert.equal((await send("DELETE", "/me", gone.body.accessToken)).status, 204, "account deleted");
+assert.equal((await call("/families", undefined, gone.body.accessToken)).status, 401, "the deleted account's token is refused");
+
 // Password reset never reveals whether an email exists.
 const forgot = await call("/auth/forgot", { email: "nobody@test.local" });
 assert.equal(forgot.status, 200, "forgot is uniform");

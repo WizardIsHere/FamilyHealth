@@ -16,6 +16,10 @@ familiesRouter.get("/", async (req, res) => {
     where: { userId: req.userId },
     include: { family: { include: { members: { orderBy: { id: "asc" } } } } },
   });
+  // A valid token for a user who no longer exists (the account was deleted, or the demo was
+  // reset) is a signed-out session, not an empty family: 401 sends the app to sign in.
+  if (memberships.length === 0 && !(await prisma.user.findUnique({ where: { id: req.userId }, select: { id: true } })))
+    return res.status(401).json({ error: "Not logged in" });
   res.json(
     memberships.map((m) => ({
       id: m.family.id,
