@@ -1,6 +1,7 @@
+import "../lib/boot"; // first: holds the splash until the app is ready
 import { useEffect, useRef } from "react";
 import { Stack, router, usePathname } from "expo-router";
-import { View, ActivityIndicator, Platform, useColorScheme } from "react-native";
+import { Platform, useColorScheme } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -18,6 +19,8 @@ import { color } from "../theme/tokens";
 import { DoseReminders } from "../hooks/useDoseReminders";
 import { useLang } from "../stores/lang";
 import { DemoStage } from "../components/DemoStage";
+import { BootScreen } from "../components/BootScreen";
+import { bootDone } from "../lib/boot";
 import { OfflineSync } from "../components/OfflineSync";
 import { UndoBar } from "../components/UndoBar";
 
@@ -64,7 +67,8 @@ export default function RootLayout() {
   }, []);
   const scheme = useColorScheme() === "dark" ? "dark" : "light";
   const t = color[scheme];
-  const [fontsLoaded] = useFonts({
+  const hydrated = useSession((s) => s.hydrated);
+  const [fontsLoaded, fontError] = useFonts({
     Barlow_400Regular,
     Barlow_500Medium,
     Barlow_600SemiBold,
@@ -79,13 +83,18 @@ export default function RootLayout() {
     hydrate();
   }, [hydrate]);
 
-  if (!fontsLoaded) {
-    return (
-      <View style={{ flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: t.paper }}>
-        <ActivityIndicator color={t.blue} />
-      </View>
-    );
-  }
+  // Ready when the fonts are in (or failed: the system font will do) and the saved sign-in
+  // is read. A safety net lifts the splash anyway if something hangs.
+  const fontsDone = fontsLoaded || !!fontError;
+  useEffect(() => {
+    if (fontsDone && hydrated) bootDone();
+  }, [fontsDone, hydrated]);
+  useEffect(() => {
+    const id = setTimeout(bootDone, 10_000);
+    return () => clearTimeout(id);
+  }, []);
+
+  if (!fontsDone) return <BootScreen />;
 
   return (
     <SafeAreaProvider>
