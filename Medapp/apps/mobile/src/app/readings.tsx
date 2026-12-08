@@ -3,6 +3,7 @@ import { View, Text, RefreshControl } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import type { ReadingDto, ReadingKind } from "@familyhealth/shared";
 import { useMember, useReadings } from "../api/hooks";
+import { canChange } from "../lib/roles";
 import { useTheme } from "../theme/useTheme";
 import { space } from "../theme/tokens";
 import { averageText, KIND_NAME, rangeNote } from "../lib/readings";
@@ -29,12 +30,13 @@ export default function ReadingsScreen() {
   const first = member?.name.split(" ")[0] ?? "";
   const latest = q.data?.[0];
   const avg = q.data ? averageText(q.data, 7) : null;
+  const canAdd = canChange(useMember(memberId).family?.role);
   const add = () => router.push({ pathname: "/add-reading", params: { memberId, kind } });
 
   return (
     <Screen
       refreshControl={<RefreshControl refreshing={q.isRefetching} onRefresh={() => q.refetch()} tintColor={t.ink} />}
-      footer={<Button label="Add a reading" icon="plus" onPress={add} />}
+      footer={canAdd ? <Button label="Add a reading" icon="plus" onPress={add} /> : undefined}
     >
       <TopBar title={first ? `${first}'s readings` : "Readings"} />
       <Segmented

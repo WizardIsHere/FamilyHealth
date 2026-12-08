@@ -12,6 +12,9 @@ declare global {
   }
 }
 
+/** Who may look at a family's data. A VIEWER is only ever in this list. */
+export const READERS: Role[] = ["ADMIN", "CAREGIVER", "MEMBER", "VIEWER"];
+
 export function requireAuth(req: Request, res: Response, next: NextFunction) {
   const token = req.headers.authorization?.replace(/^Bearer /, "");
   const userId = token && verifyAccessToken(token);

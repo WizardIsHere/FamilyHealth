@@ -12,7 +12,7 @@ import type {
   StockDto,
 } from "@familyhealth/shared";
 import { prisma } from "./db.js";
-import { requireAuth, requireMemberRole } from "./middleware.js";
+import { requireAuth, requireMemberRole, READERS } from "./middleware.js";
 import { markFields, materializeAndFlagDoses } from "./medications.js";
 import { toReadingDto } from "./readings.js";
 import { appointmentInclude, toAppointmentDto } from "./appointments.js";
@@ -109,7 +109,7 @@ export async function dosesForDay(
 // One member's doses for any day (Member Mode and the member screen's date strip).
 overviewRouter.get(
   "/members/:memberId/doses",
-  requireMemberRole("ADMIN", "CAREGIVER", "MEMBER"),
+  requireMemberRole(...READERS),
   async (req, res) => {
     const memberId = String(req.params.memberId);
     const member = await prisma.memberProfile.findUniqueOrThrow({ where: { id: memberId } });
@@ -122,7 +122,7 @@ overviewRouter.get(
 // A month of one member's doses, counted per local day: the adherence calendar.
 overviewRouter.get(
   "/members/:memberId/adherence",
-  requireMemberRole("ADMIN", "CAREGIVER", "MEMBER"),
+  requireMemberRole(...READERS),
   async (req, res) => {
     const memberId = String(req.params.memberId);
     const member = await prisma.memberProfile.findUniqueOrThrow({ where: { id: memberId } });

@@ -9,7 +9,7 @@ import { Icon, type IconName } from "./Icon";
 import { T, StatusWord, PenRing, TakeButton, Sheet, Button, ArtDisc, Field, InlineError, type DoseState } from "../ui";
 import { MemberAvatar, useHue } from "./MemberAvatar";
 import { Art, formArt } from "./Art";
-import { useDoseAction, useUpdateDose } from "../api/hooks";
+import { useDoseAction, useMember, useUpdateDose } from "../api/hooks";
 import { TimeSheet } from "./calendar";
 import { hhmmOf, takenAtFor } from "../lib/doseTime";
 import { amountText } from "../lib/doseWords";
@@ -42,6 +42,7 @@ export function DoseRow({ dose, who, memberId }: { dose: DoseDto; who?: string; 
   const state = doseState(dose);
   const { time, meridiem } = clock(dose.dueAt);
   const busy = act.isPending && act.variables?.id === dose.id;
+  const readOnly = useMember(memberId).family?.role === "VIEWER";
   const name = `${dose.medicationName}${dose.strength ? ` ${dose.strength}` : ""}`;
   const extras = [state === "PENDING" ? "due now" : null, dose.quantity && dose.quantity > 1 ? amountText(dose.quantity, dose.form) : null].filter(Boolean);
   const marked = markedLine(dose);
@@ -54,7 +55,7 @@ export function DoseRow({ dose, who, memberId }: { dose: DoseDto; who?: string; 
       <View style={{ flexDirection: "row", alignItems: "center", minHeight: 60 * Math.min(fontScale, 1.3), borderBottomWidth: 1, borderColor: t.rule }}>
         <Pressable
           onPress={() => setOpen(true)}
-          disabled={dose.planned}
+          disabled={dose.planned || readOnly}
           accessibilityRole="button"
           accessibilityLabel={[`${time} ${meridiem}, ${name}${who ? ` for ${who}` : ""}, ${state.toLowerCase()}`, marked, dose.note ? `note: ${dose.note}` : null].filter(Boolean).join(", ")}
           style={({ pressed }) => ({ flex: 1, alignSelf: "stretch", flexDirection: "row", alignItems: "center", opacity: pressed ? 0.6 : 1 })}
@@ -82,7 +83,7 @@ export function DoseRow({ dose, who, memberId }: { dose: DoseDto; who?: string; 
           </View>
         </Pressable>
         <View style={{ paddingLeft: space(2) }}>
-          {state === "PENDING" ? (
+          {state === "PENDING" && !readOnly ? (
             <TakeButton loading={busy} onPress={() => act.mutate({ id: dose.id, action: "take" })} />
           ) : state === "MISSED" ? (
             <PenRing>

@@ -2,7 +2,7 @@ import { Router, type Request, type Response } from "express";
 import { CreateMedicationInput } from "@familyhealth/shared";
 import type { DoseDto, MedicationDto } from "@familyhealth/shared";
 import { prisma } from "./db.js";
-import { requireAuth, requireMemberRole, checkMemberAccess } from "./middleware.js";
+import { requireAuth, requireMemberRole, checkMemberAccess, READERS } from "./middleware.js";
 import { DoseActionInput, UpdateDoseInput, UpdateMedicationInput } from "@familyhealth/shared";
 import { startOfLocalDay, zonedDate, zonedToUtc } from "./lib/time.js";
 
@@ -67,7 +67,7 @@ export async function materializeAndFlagDoses(memberId: string) {
 
 medicationsRouter.get(
   "/members/:memberId/medications",
-  requireMemberRole("ADMIN", "CAREGIVER", "MEMBER"),
+  requireMemberRole(...READERS),
   async (req, res) => {
     const meds = await prisma.medication.findMany({
       where: { memberId: String(req.params.memberId), active: true },
@@ -183,7 +183,7 @@ medicationsRouter.patch("/medications/:id", async (req, res) => {
 // the member's schedules, auto-flags stale PENDING rows as MISSED, then returns the day.
 medicationsRouter.get(
   "/members/:memberId/doses/today",
-  requireMemberRole("ADMIN", "CAREGIVER", "MEMBER"),
+  requireMemberRole(...READERS),
   async (req, res) => {
     const memberId = String(req.params.memberId);
     await materializeAndFlagDoses(memberId);

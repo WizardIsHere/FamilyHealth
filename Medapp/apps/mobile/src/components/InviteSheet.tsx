@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
 import { View, Text, Platform, Share, ActivityIndicator } from "react-native";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError } from "../api/client";
 import { useTheme } from "../theme/useTheme";
 import { space } from "../theme/tokens";
-import { Sheet, T, Button, InlineError, Notice } from "../ui";
+import { Sheet, T, Button, InlineError, Notice, Segmented } from "../ui";
+import { ROLE_HELP } from "../lib/roles";
 
 /** Share text: native share sheet, Web Share where present, clipboard otherwise. */
 export async function shareText(message: string): Promise<"shared" | "copied" | "failed"> {
@@ -46,31 +47,44 @@ export function InviteSheet({
 }) {
   const { t, font } = useTheme();
   const [note, setNote] = useState("");
+  const [role, setRole] = useState<"CAREGIVER" | "VIEWER">("CAREGIVER");
+  const qc = useQueryClient();
   const invite = useMutation({
-    mutationFn: () => api.post<{ code: string; expiresAt: string }>(`/families/${familyId}/invites`, memberId ? { memberId } : {}),
+    mutationFn: () => api.post<{ code: string; expiresAt: string }>(`/families/${familyId}/invites`, memberId ? { memberId } : { role }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["people", familyId] }),
   });
 
   useEffect(() => {
-    if (visible && !invite.data && !invite.isPending) invite.mutate();
+    // A login for one person is created at once; for everyone else the admin picks a role first.
+    if (visible && memberId && !invite.data && !invite.isPending) invite.mutate();
     if (!visible) setNote("");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible]);
 
-  const who = memberId ? `${memberName ?? "This person"} can log in` : "A caregiver can join";
+  const who = memberId ? `${memberName ?? "This person"} can log in` : role === "VIEWER" ? "A viewer can join" : "A caregiver can join";
   const scope = memberId
     ? `They will see only ${memberName ?? "their"} own medicines and reports, in large type.`
-    : "They will see everyone in this family and can mark doses, add medicines and upload reports.";
+    : role === "VIEWER"
+      ? "They will see everyone in this family and every change, but cannot change anything."
+      : "They will see everyone in this family and can mark doses, add medicines and upload reports.";
 
   const message = invite.data
     ? `Join our family on FamilyHealth. Open the app, choose "I have an invite code" and enter: ${invite.data.code} (valid for 7 days).`
     : "";
 
   return (
-    <Sheet visible={visible} onClose={onClose} title={memberId ? "Invite to log in" : "Invite a caregiver"}>
-      <T v="strong" style={{ marginTop: space(4) }}>{who} with this code</T>
-      <T v="small" muted style={{ marginTop: space(1) }}>{scope}</T>
+    <Sheet visible={visible} onClose={onClose} title={memberId ? "Invite to log in" : "Invite someone"}>
+      {!memberId && !invite.data ? (
+        <>
+          <Segmented options={[{ key: "CAREGIVER", label: "Caregiver" }, { key: "VIEWER", label: "Viewer" }]} value={role} onChange={setRole} />
+          <T v="small" muted style={{ marginTop: space(2) }}>{ROLE_HELP[role]}</T>
+          <Button label="Create invite code" icon="key" onPress={() => invite.mutate()} loading={invite.isPending} />
+        </>
+      ) : null}
+      {memberId || invite.data ? <T v="strong" style={{ marginTop: space(4) }}>{who} with this code</T> : null}
+      {memberId || invite.data ? <T v="small" muted style={{ marginTop: space(1) }}>{scope}</T> : null}
 
-      <View style={{ marginTop: space(5), paddingVertical: space(5), borderTopWidth: 2, borderBottomWidth: 2, borderColor: t.ink, alignItems: "center", minHeight: 96, justifyContent: "center" }}>
+      <View style={{ display: memberId || invite.isPending || invite.data ? "flex" : "none", marginTop: space(5), paddingVertical: space(5), borderTopWidth: 2, borderBottomWidth: 2, borderColor: t.ink, alignItems: "center", minHeight: 96, justifyContent: "center" }}>
         {invite.isPending ? (
           <ActivityIndicator color={t.blue} />
         ) : invite.data ? (

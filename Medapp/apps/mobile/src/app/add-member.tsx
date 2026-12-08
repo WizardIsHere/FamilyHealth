@@ -37,7 +37,7 @@ export default function AddMember() {
   const qc = useQueryClient();
   const families = useFamilies();
   const { member: existing, isError: loadFailed } = useMember(params.memberId);
-  const familyId = params.familyId ?? existing?.familyId ?? families.data?.find((f) => f.role !== "MEMBER")?.id;
+  const familyId = params.familyId ?? existing?.familyId ?? families.data?.find((f) => f.role === "ADMIN")?.id;
 
   const [name, setName] = useState("");
   const [relation, setRelation] = useState<string | null>(null);

@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { CreateReadingInput, readingFlag, type ReadingDto } from "@familyhealth/shared";
 import { prisma } from "./db.js";
-import { checkMemberAccess, requireAuth, requireMemberRole } from "./middleware.js";
+import { checkMemberAccess, requireAuth, requireMemberRole, READERS } from "./middleware.js";
 import { pushToFamilyCaregivers } from "./notifications.js";
 
 export const readingsRouter = Router();
@@ -45,7 +45,7 @@ export function toReadingDto(r: ReadingRow): ReadingDto {
 const include = { recordedBy: { select: { name: true } } } as const;
 
 // One person's readings, newest first: ?kind=BP|SUGAR, ?days=90 (up to 400).
-readingsRouter.get("/members/:memberId/readings", requireMemberRole("ADMIN", "CAREGIVER", "MEMBER"), async (req, res) => {
+readingsRouter.get("/members/:memberId/readings", requireMemberRole(...READERS), async (req, res) => {
   const kind = req.query.kind === "BP" || req.query.kind === "SUGAR" ? req.query.kind : undefined;
   const days = Math.min(MAX_DAYS, Math.max(1, Number(req.query.days) || 90));
   const rows = await prisma.reading.findMany({

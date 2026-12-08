@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { CreateAppointmentInput, UpdateAppointmentInput, type AppointmentDto } from "@familyhealth/shared";
 import { prisma } from "./db.js";
-import { checkMemberAccess, requireAuth, requireMemberRole } from "./middleware.js";
+import { checkMemberAccess, requireAuth, requireMemberRole, READERS } from "./middleware.js";
 import { localDateString } from "./lib/time.js";
 
 export const appointmentsRouter = Router();
@@ -35,7 +35,7 @@ export function toAppointmentDto(a: AppointmentRow): AppointmentDto {
 export const appointmentInclude = { member: { select: { name: true, timezone: true } } } as const;
 
 // Everything for one person, soonest first. The app splits coming up from past visits.
-appointmentsRouter.get("/members/:memberId/appointments", requireMemberRole("ADMIN", "CAREGIVER", "MEMBER"), async (req, res) => {
+appointmentsRouter.get("/members/:memberId/appointments", requireMemberRole(...READERS), async (req, res) => {
   const rows = await prisma.appointment.findMany({
     where: { memberId: String(req.params.memberId) },
     include: appointmentInclude,

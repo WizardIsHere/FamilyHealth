@@ -16,6 +16,8 @@ import type {
   CreateAppointmentInput,
   UpdateAppointmentInput,
   UpdateMedicalInput,
+  PeopleDto,
+  Role,
 } from "@familyhealth/shared";
 import { api } from "./client";
 import { useSession } from "../stores/session";
@@ -291,4 +293,32 @@ export function useUpdateMedical(memberId: string) {
     mutationFn: (input: UpdateMedicalInput) => api.patch<MemberProfileDto>(`/members/${memberId}/medical`, input),
     onSuccess: () => qc.invalidateQueries({ queryKey: keys.families }),
   });
+}
+
+/** Who has access to a family, and its pending invites (admins only). */
+export function usePeople(familyId: string | undefined) {
+  return useQuery({ queryKey: ["people", familyId], queryFn: () => api.get<PeopleDto>(`/families/${familyId}/people`), enabled: !!familyId });
+}
+
+function useRefreshPeople(familyId: string) {
+  const qc = useQueryClient();
+  return () => qc.invalidateQueries({ queryKey: ["people", familyId] });
+}
+
+export function useSetRole(familyId: string) {
+  const refresh = useRefreshPeople(familyId);
+  return useMutation({
+    mutationFn: ({ membershipId, role }: { membershipId: string; role: Exclude<Role, "MEMBER"> }) => api.patch(`/families/${familyId}/people/${membershipId}`, { role }),
+    onSuccess: refresh,
+  });
+}
+
+export function useRemovePerson(familyId: string) {
+  const refresh = useRefreshPeople(familyId);
+  return useMutation({ mutationFn: (membershipId: string) => api.del(`/families/${familyId}/people/${membershipId}`), onSuccess: refresh });
+}
+
+export function useRevokeInvite(familyId: string) {
+  const refresh = useRefreshPeople(familyId);
+  return useMutation({ mutationFn: (code: string) => api.del(`/families/${familyId}/invites/${code}`), onSuccess: refresh });
 }

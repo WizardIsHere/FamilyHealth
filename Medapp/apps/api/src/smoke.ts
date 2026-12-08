@@ -171,6 +171,51 @@ assert.equal((await patchMedical(member.body.id, medicalBody, reg3.body.accessTo
 const famList = await call(`/families/${fam.body.id}/members`, undefined, reg3.body.accessToken);
 assert.equal(famList.status, 403, "member still can't list the family");
 
+// Roles: a viewer can look but not change; the admin manages people; removal is immediate.
+const send = (method: string, path: string, tok: string, body?: unknown) =>
+  fetch(BASE + path, { method, headers: { "Content-Type": "application/json", Authorization: `Bearer ${tok}` }, body: body === undefined ? undefined : JSON.stringify(body) });
+const viewerInvite = await call(`/families/${fam.body.id}/invites`, { role: "VIEWER" }, token);
+assert.equal(viewerInvite.status, 201, "admin invites a viewer");
+const reg4 = await call("/auth/register", { email: `v${email}`, password: "password123", name: "Wife Viewer" });
+assert.equal((await call(`/invites/${viewerInvite.body.code}/accept`, {}, reg4.body.accessToken)).body.role, "VIEWER", "invite gives the viewer role");
+const vt = reg4.body.accessToken;
+assert.equal((await call(`/members/${member.body.id}/doses`, undefined, vt)).status, 200, "viewer sees doses");
+assert.equal((await call(`/members/${member.body.id}/medications`, undefined, vt)).status, 200, "viewer sees medicines");
+assert.equal((await call(`/members/${member.body.id}/readings?kind=BP`, undefined, vt)).status, 200, "viewer sees readings");
+assert.equal((await call(`/members/${member.body.id}/appointments`, undefined, vt)).status, 200, "viewer sees appointments");
+assert.equal((await call("/overview", undefined, vt)).status, 200, "viewer sees the overview");
+assert.equal((await call(`/doses/${midnight.id}/skip`, {}, vt)).status, 403, "viewer can't mark a dose");
+assert.equal((await call(`/members/${member.body.id}/readings`, { kind: "BP", systolic: 120, diastolic: 80 }, vt)).status, 403, "viewer can't add a reading");
+assert.equal((await call(`/members/${member.body.id}/appointments`, { doctor: "Dr. V", startsAt: soon }, vt)).status, 403, "viewer can't add an appointment");
+assert.equal((await send("PATCH", `/members/${member.body.id}/medical`, vt, medicalBody)).status, 403, "viewer can't edit emergency details");
+assert.equal((await call(`/families/${fam.body.id}/invites`, {}, vt)).status, 403, "viewer can't invite");
+assert.equal((await call(`/families/${fam.body.id}/people`, undefined, vt)).status, 403, "viewer can't see the people list");
+
+const people = await call(`/families/${fam.body.id}/people`, undefined, token);
+assert.equal(people.status, 200, "admin lists people");
+const roleOf = (name: string) => people.body.people.find((x: { name: string }) => x.name === name);
+assert.equal(roleOf("Smoke Tester").isMe, true, "the list marks the caller");
+assert.equal(roleOf("Wife Viewer").role, "VIEWER", "the viewer is listed");
+assert.ok(people.body.invites.every((i: { code: string }) => i.code !== viewerInvite.body.code), "a used invite is not pending");
+
+const me = roleOf("Smoke Tester").membershipId;
+assert.equal((await send("PATCH", `/families/${fam.body.id}/people/${me}`, token, { role: "CAREGIVER" })).status, 409, "the last admin can't demote themselves");
+assert.equal((await send("DELETE", `/families/${fam.body.id}/people/${me}`, token)).status, 409, "an admin can't remove themselves");
+assert.equal((await send("PATCH", `/families/${fam.body.id}/people/${roleOf("Wife Viewer").membershipId}`, token, { role: "NOPE" })).status, 400, "unknown role refused");
+assert.equal((await send("PATCH", `/families/${fam.body.id}/people/${roleOf("Wife Viewer").membershipId}`, token, { role: "CAREGIVER" })).status, 204, "admin makes the viewer a caregiver");
+assert.equal((await call(`/doses/${midnight.id}/skip`, {}, vt)).status, 204, "now she can mark a dose");
+assert.equal((await send("PATCH", `/families/${fam.body.id}/people/${roleOf("Amma Login").membershipId}`, token, { role: "VIEWER" })).status, 409, "a person's own login keeps its role");
+assert.equal((await send("PATCH", `/families/${fam.body.id}/people/${roleOf("Wife Viewer").membershipId}`, vt, { role: "ADMIN" })).status, 403, "a caregiver can't promote");
+
+const pending = await call(`/families/${fam.body.id}/invites`, { role: "VIEWER" }, token);
+const listed = await call(`/families/${fam.body.id}/people`, undefined, token);
+assert.ok(listed.body.invites.some((i: { code: string }) => i.code === pending.body.code), "a pending invite is listed");
+assert.equal((await send("DELETE", `/families/${fam.body.id}/invites/${pending.body.code}`, token)).status, 204, "admin revokes an invite");
+assert.equal((await call(`/invites/${pending.body.code}/accept`, {}, reg2.body.accessToken)).status, 404, "a revoked invite no longer works");
+
+assert.equal((await send("DELETE", `/families/${fam.body.id}/people/${roleOf("Wife Viewer").membershipId}`, token)).status, 204, "admin removes someone");
+assert.equal((await call(`/members/${member.body.id}/doses`, undefined, vt)).status, 403, "removal cuts access at once, with the same token");
+
 // Password reset never reveals whether an email exists.
 const forgot = await call("/auth/forgot", { email: "nobody@test.local" });
 assert.equal(forgot.status, 200, "forgot is uniform");

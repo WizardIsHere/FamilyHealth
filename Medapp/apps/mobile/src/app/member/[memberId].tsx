@@ -13,6 +13,7 @@ import { DateStrip } from "../../components/calendar";
 import { DoseRow, SeverityLine, ReportRow, scheduleLine } from "../../components/rows";
 import { TrendChart } from "../../components/TrendChart";
 import { InviteSheet } from "../../components/InviteSheet";
+import { canChange } from "../../lib/roles";
 import { AdherenceMonth } from "../../components/AdherenceMonth";
 import type { MedicalInfoDto } from "@familyhealth/shared";
 import { missingEmergencyInfo } from "../../lib/emergency";
@@ -56,7 +57,7 @@ export default function MemberScreen() {
       </Screen>
     );
 
-  const canEdit = family.role !== "MEMBER";
+  const canEdit = canChange(family.role);
   const activeMeds = (meds.data ?? []).filter((m) => m.active);
   const vaxDue = (vax.data ?? []).filter((v) => v.status === "UPCOMING");
   const vaxOverdue = vaxDue.filter((v) => v.overdue).length;
@@ -116,7 +117,7 @@ export default function MemberScreen() {
       ) : doses.data.length === 0 ? (
         <T muted style={{ paddingVertical: space(4), borderBottomWidth: 1, borderColor: t.rule }}>{`Nothing scheduled for ${first} on this day.`}</T>
       ) : (
-        doses.data.map((d) => <DoseRow key={d.id} dose={d} />)
+        doses.data.map((d) => <DoseRow key={d.id} dose={d} memberId={memberId} />)
       )}
 
       {activeMeds.length > 0 ? <AdherenceMonth memberId={member.id} selected={day} onSelect={setDay} /> : null}

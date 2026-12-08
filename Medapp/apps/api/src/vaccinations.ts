@@ -1,7 +1,7 @@
 import { Router } from "express";
 import type { VaccinationDto } from "@familyhealth/shared";
 import { prisma } from "./db.js";
-import { requireAuth, requireMemberRole } from "./middleware.js";
+import { requireAuth, requireMemberRole, READERS } from "./middleware.js";
 
 export const vaccinationsRouter = Router();
 vaccinationsRouter.use(requireAuth);
@@ -25,7 +25,7 @@ export async function generateVaccinationsForChild(memberId: string, dob: Date) 
 
 vaccinationsRouter.get(
   "/members/:memberId/vaccinations",
-  requireMemberRole("ADMIN", "CAREGIVER", "MEMBER"),
+  requireMemberRole(...READERS),
   async (req, res) => {
     const rows = await prisma.vaccination.findMany({
       where: { memberId: String(req.params.memberId) },

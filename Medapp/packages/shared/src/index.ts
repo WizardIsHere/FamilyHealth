@@ -35,7 +35,7 @@ export type AuthTokens = {
 };
 
 // ---- families & members ----
-export const Role = z.enum(["ADMIN", "CAREGIVER", "MEMBER"]);
+export const Role = z.enum(["ADMIN", "CAREGIVER", "MEMBER", "VIEWER"]);
 export type Role = z.infer<typeof Role>;
 
 export const Sex = z.enum(["MALE", "FEMALE", "OTHER"]);
@@ -122,8 +122,26 @@ export type MemberProfileDto = {
 export const CreateInviteInput = z.object({
   // Link the invitee to an existing profile: they get MEMBER access to that profile only.
   memberId: z.string().min(1).optional(),
+  // Without a profile: a caregiver (default) or someone who can only look.
+  role: z.enum(["CAREGIVER", "VIEWER"]).optional(),
 });
 export type CreateInviteInput = z.infer<typeof CreateInviteInput>;
+
+/** Who can change a login's role: caregivers, viewers and admins swap among themselves. */
+export const UpdateRoleInput = z.object({ role: z.enum(["ADMIN", "CAREGIVER", "VIEWER"]) });
+export type UpdateRoleInput = z.infer<typeof UpdateRoleInput>;
+
+export type PersonDto = {
+  membershipId: string;
+  name: string;
+  email: string;
+  role: Role;
+  /** For a MEMBER login: the profile it belongs to. */
+  memberName: string | null;
+  isMe: boolean;
+};
+export type PendingInviteDto = { code: string; role: Role; memberName: string | null; expiresAt: string };
+export type PeopleDto = { people: PersonDto[]; invites: PendingInviteDto[] };
 
 export type FamilyDto = {
   id: string;

@@ -70,7 +70,7 @@ export default function Today() {
   const dayAppointments = appointments.filter((a) => a.date === day);
   const comingUp = isToday ? appointments.filter((a) => a.date > day && a.date <= addDays(day, 14)).slice(0, 3) : [];
   const apptDays = [...new Set(appointments.map((a) => a.date))];
-  const canEditFor = (memberId: string) => data?.members.find((m) => m.id === memberId)?.role !== "MEMBER";
+  const canEditFor = (memberId: string) => data?.members.find((m) => m.id === memberId)?.role !== "MEMBER" && data?.members.find((m) => m.id === memberId)?.role !== "VIEWER";
   const marks: TallyMark[] = [...doses]
     .sort((a, b) => a.dueAt.localeCompare(b.dueAt))
     .map((d) => (d.status === "TAKEN" ? "taken" : d.status === "MISSED" ? "missed" : d.status === "SKIPPED" ? "skipped" : "open"));

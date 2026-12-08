@@ -45,6 +45,7 @@ enum Role {
   ADMIN
   CAREGIVER
   MEMBER
+  VIEWER // sees everyone, changes nothing
 }
 
 model Membership {

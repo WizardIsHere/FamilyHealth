@@ -1,10 +1,11 @@
-import { Router } from "express";
+import { Router, type Request, type Response } from "express";
 import { randomBytes } from "node:crypto";
-import { CreateFamilyInput, CreateMemberInput, CreateInviteInput, UpdateMedicalInput, UpdateMemberInput, type EmergencyContact, type MedicalInfoDto } from "@familyhealth/shared";
+import { CreateFamilyInput, CreateMemberInput, CreateInviteInput, UpdateMedicalInput, UpdateRoleInput, type PeopleDto, UpdateMemberInput, type EmergencyContact, type MedicalInfoDto } from "@familyhealth/shared";
 import { prisma } from "./db.js";
 import { requireAuth, requireFamilyRole, requireMemberRole } from "./middleware.js";
 import { generateVaccinationsForChild } from "./vaccinations.js";
 import { rateLimit } from "./lib/ratelimit.js";
+import { roleChangeProblem } from "./lib/roles.js";
 import { isValidTimezone } from "./lib/time.js";
 
 export const familiesRouter = Router();
@@ -85,12 +86,73 @@ familiesRouter.post("/:familyId/invites", requireFamilyRole("ADMIN"), async (req
       familyId,
       // 80 bits: not brute-forceable even before the rate limit.
       code: randomBytes(10).toString("hex").toUpperCase(),
-      role: input.data.memberId ? "MEMBER" : "CAREGIVER",
+      role: input.data.memberId ? "MEMBER" : (input.data.role ?? "CAREGIVER"),
       memberProfileId: input.data.memberId,
       expiresAt: new Date(Date.now() + 7 * 24 * 3600 * 1000),
     },
   });
   res.status(201).json({ code: invite.code, expiresAt: invite.expiresAt });
+});
+
+// ---- People with access: the admin sees every login and pending invite, and manages them. ----
+
+familiesRouter.get("/:familyId/people", requireFamilyRole("ADMIN"), async (req, res) => {
+  const familyId = String(req.params.familyId);
+  const [memberships, invites] = await Promise.all([
+    prisma.membership.findMany({ where: { familyId, userId: { not: null } }, include: { user: true, memberProfile: true }, orderBy: { id: "asc" } }),
+    prisma.invite.findMany({ where: { familyId, usedBy: null, expiresAt: { gt: new Date() } }, orderBy: { expiresAt: "asc" } }),
+  ]);
+  const profileNames = new Map((await prisma.memberProfile.findMany({ where: { familyId }, select: { id: true, name: true } })).map((p) => [p.id, p.name]));
+  const body: PeopleDto = {
+    people: memberships.map((m) => ({
+      membershipId: m.id,
+      name: m.user!.name,
+      email: m.user!.email,
+      role: m.role,
+      memberName: m.memberProfile?.name ?? null,
+      isMe: m.userId === req.userId,
+    })),
+    invites: invites.map((i) => ({ code: i.code, role: i.role, memberName: i.memberProfileId ? profileNames.get(i.memberProfileId) ?? null : null, expiresAt: i.expiresAt.toISOString() })),
+  };
+  res.json(body);
+});
+
+async function loadTarget(req: Request, res: Response) {
+  const familyId = String(req.params.familyId);
+  const target = await prisma.membership.findUnique({ where: { id: String(req.params.membershipId) } });
+  if (!target || target.familyId !== familyId) {
+    res.status(404).json({ error: "Person not found" });
+    return null;
+  }
+  const admins = await prisma.membership.count({ where: { familyId, role: "ADMIN" } });
+  return { target, admins, isMe: target.userId === req.userId };
+}
+
+familiesRouter.patch("/:familyId/people/:membershipId", requireFamilyRole("ADMIN"), async (req, res) => {
+  const input = UpdateRoleInput.safeParse(req.body ?? {});
+  if (!input.success) return res.status(400).json({ error: "Choose admin, caregiver or viewer" });
+  const loaded = await loadTarget(req, res);
+  if (!loaded) return;
+  const problem = roleChangeProblem({ target: { role: loaded.target.role, isMe: loaded.isMe }, newRole: input.data.role, admins: loaded.admins });
+  if (problem) return res.status(409).json({ error: problem });
+  await prisma.membership.update({ where: { id: loaded.target.id }, data: { role: input.data.role } });
+  res.status(204).end();
+});
+
+// Removing a login takes effect at once: every request checks the membership.
+familiesRouter.delete("/:familyId/people/:membershipId", requireFamilyRole("ADMIN"), async (req, res) => {
+  const loaded = await loadTarget(req, res);
+  if (!loaded) return;
+  const problem = roleChangeProblem({ target: { role: loaded.target.role, isMe: loaded.isMe }, remove: true, admins: loaded.admins });
+  if (problem) return res.status(409).json({ error: problem });
+  await prisma.membership.delete({ where: { id: loaded.target.id } });
+  res.status(204).end();
+});
+
+familiesRouter.delete("/:familyId/invites/:code", requireFamilyRole("ADMIN"), async (req, res) => {
+  const { count } = await prisma.invite.deleteMany({ where: { familyId: String(req.params.familyId), code: String(req.params.code).toUpperCase(), usedBy: null } });
+  if (count === 0) return res.status(404).json({ error: "Invite not found" });
+  res.status(204).end();
 });
 
 // Edit a profile. Only the family's admin changes who someone is.

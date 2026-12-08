@@ -2,7 +2,8 @@ import { useState } from "react";
 import { View, Text } from "react-native";
 import { router } from "expo-router";
 import type { ReadingDto, ReadingFlag, ReadingKind } from "@familyhealth/shared";
-import { useDeleteReading, useReadings } from "../api/hooks";
+import { useDeleteReading, useMember, useReadings } from "../api/hooks";
+import { canChange } from "../lib/roles";
 import { useTheme } from "../theme/useTheme";
 import { space, radius, tiles } from "../theme/tokens";
 import { clock, relativeDay, shortDate, toDay } from "../lib/dates";
@@ -116,6 +117,7 @@ export function ReadingsSummary({ memberId, first }: { memberId: string; first: 
   const sugar = useReadings(memberId, "SUGAR", 30);
   const open = (kind: ReadingKind) => router.push({ pathname: "/readings", params: { memberId, kind } });
   const rows = ([["BP", bp.data?.[0]], ["SUGAR", sugar.data?.[0]]] as const).filter(([, r]) => !!r);
+  const canAdd = canChange(useMember(memberId).family?.role);
 
   return (
     <View>
@@ -130,13 +132,15 @@ export function ReadingsSummary({ memberId, first }: { memberId: string; first: 
           accessibilityLabel={`${KIND_NAME[kind]}: ${readingValue(r!)}, ${FLAG_WORD[r!.flag]}, ${readingWhen(r!.takenAt)}`}
         />
       ))}
-      <Row
-        onPress={() => router.push({ pathname: "/add-reading", params: { memberId, kind: rows[0]?.[0] ?? "BP" } })}
-        leading={<IconTile icon="plus" color={tiles.red} />}
-        title={<T v="strong" color={t.blue}>Add a reading</T>}
-        subtitle={rows.length ? undefined : `${first}'s blood pressure or sugar, from a home monitor`}
-        chevron={false}
-      />
+      {canAdd ? (
+        <Row
+          onPress={() => router.push({ pathname: "/add-reading", params: { memberId, kind: rows[0]?.[0] ?? "BP" } })}
+          leading={<IconTile icon="plus" color={tiles.red} />}
+          title={<T v="strong" color={t.blue}>Add a reading</T>}
+          subtitle={rows.length ? undefined : `${first}'s blood pressure or sugar, from a home monitor`}
+          chevron={false}
+        />
+      ) : null}
     </View>
   );
 }

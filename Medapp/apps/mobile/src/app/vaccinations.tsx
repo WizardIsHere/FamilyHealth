@@ -12,6 +12,8 @@ import { CalendarSheet } from "../components/calendar";
 import { Icon } from "../components/Icon";
 import { Screen, TopBar, SectionHead, T, EmptyState, SkeletonRows, ErrorRetry, InlineError, PenRing } from "../ui";
 
+import { canChange } from "../lib/roles";
+
 export default function Vaccinations() {
   const { memberId } = useLocalSearchParams<{ memberId: string }>();
   const { t } = useTheme();
@@ -19,7 +21,7 @@ export default function Vaccinations() {
   const { member, family } = useMember(memberId);
   const vax = useVaccinations(memberId);
   const [marking, setMarking] = useState<VaccinationDto | null>(null);
-  const canEdit = family?.role !== "MEMBER";
+  const canEdit = canChange(family?.role);
 
   const markGiven = useMutation({
     mutationFn: ({ id, givenDate }: { id: string; givenDate: string }) => api.patch(`/vaccinations/${id}`, { givenDate }),

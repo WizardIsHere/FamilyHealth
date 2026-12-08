@@ -5,6 +5,7 @@ import { useSession } from "../stores/session";
 import { useTheme } from "../theme/useTheme";
 import { space, radius } from "../theme/tokens";
 import { emergencyFacts, emergencyText, missingEmergencyInfo, NOT_RECORDED } from "../lib/emergency";
+import { canChange } from "../lib/roles";
 import { shareText } from "../lib/share";
 import { Icon } from "../components/Icon";
 import { QrCode } from "../components/QrCode";
@@ -37,7 +38,7 @@ export default function EmergencyCard() {
   const f = emergencyFacts(member, member.medical, meds.data ?? []);
   const text = emergencyText(member, member.medical, meds.data ?? []);
   const missing = missingEmergencyInfo(member.medical);
-  const canEdit = !memberMode && family?.role !== "MEMBER";
+  const canEdit = !memberMode && canChange(family?.role);
   const noAllergy = /^(none|no known|nil|nkda)/i.test(f.allergies);
   const edit = () => router.push({ pathname: "/medical", params: { memberId } });
 

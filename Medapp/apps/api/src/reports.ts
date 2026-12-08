@@ -5,7 +5,7 @@ import { waitUntil } from "@vercel/functions";
 import { UploadReportInput } from "@familyhealth/shared";
 import type { LabReportDto, LabFlag } from "@familyhealth/shared";
 import { prisma } from "./db.js";
-import { requireAuth, requireMemberRole, checkMemberAccess } from "./middleware.js";
+import { requireAuth, requireMemberRole, checkMemberAccess, READERS } from "./middleware.js";
 import { extractLabResults, summarizeLabResults, MODEL } from "./gemini.js";
 import { computeFlag, normalizeTestName } from "./lib/lab.js";
 import { detectFileType, MIME } from "./lib/files.js";
@@ -16,7 +16,7 @@ reportsRouter.use(requireAuth);
 
 reportsRouter.get(
   "/members/:memberId/reports",
-  requireMemberRole("ADMIN", "CAREGIVER", "MEMBER"),
+  requireMemberRole(...READERS),
   async (req, res) => {
     const reports = await prisma.labReport.findMany({
       where: { memberId: String(req.params.memberId) },
@@ -63,7 +63,7 @@ reportsRouter.post(
 // Grouped by normalized test name ("HbA1c" == "Hb A1c"), ordered by report date.
 reportsRouter.get(
   "/members/:memberId/trends",
-  requireMemberRole("ADMIN", "CAREGIVER", "MEMBER"),
+  requireMemberRole(...READERS),
   async (req, res) => {
     const results = await prisma.labResult.findMany({
       where: { report: { memberId: String(req.params.memberId), status: "READY" }, valueNum: { not: null } },
@@ -89,7 +89,7 @@ reportsRouter.get("/reports/:id", async (req, res) => {
     include: { results: true, aiSummary: true, member: true },
   });
   if (!report) return res.status(404).json({ error: "Report not found" });
-  const access = await checkMemberAccess(req.userId, report.memberId, ["ADMIN", "CAREGIVER", "MEMBER"]);
+  const access = await checkMemberAccess(req.userId, report.memberId, READERS);
   if (!access.ok) return res.status(access.status).json({ error: access.error });
   res.json(toReportDto(report));
 });

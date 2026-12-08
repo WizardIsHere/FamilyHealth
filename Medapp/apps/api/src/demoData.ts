@@ -1,5 +1,6 @@
 // Reference and demo data, shared by the seed scripts in prisma/ and the daily demo reset.
 // The demo is SYNTHETIC: every person, medicine and value in it is made up.
+import { randomBytes } from "node:crypto";
 import { prisma } from "./db.js";
 import { hashPassword } from "./auth.js";
 import { generateVaccinationsForChild } from "./vaccinations.js";
@@ -48,9 +49,14 @@ export async function seedVaccineSchedule() {
   return VACCINE_SCHEDULE.length;
 }
 
+const DEMO_OTHERS = [
+  { email: "ravi.demo@familyhealth.app", name: "Ravi", role: "CAREGIVER" as const },
+  { email: "karthik.demo@familyhealth.app", name: "Karthik", role: "VIEWER" as const },
+];
+
 /** The Iyer family: three people, four medicines, a month of history, two read reports. */
 export async function seedDemo() {
-  await prisma.user.deleteMany({ where: { email: DEMO_EMAIL } });
+  await prisma.user.deleteMany({ where: { email: { in: [DEMO_EMAIL, ...DEMO_OTHERS.map((o) => o.email)] } } });
   await prisma.family.deleteMany({ where: { name: "Iyer family (demo)" } });
 
   const user = await prisma.user.create({
@@ -60,12 +66,21 @@ export async function seedDemo() {
     data: { name: "Iyer family (demo)", createdBy: user.id, memberships: { create: { userId: user.id, role: "ADMIN" } } },
   });
 
+  // Two more people with access, so the People screen has something to show. Nobody can sign
+  // in as them: their passwords are random and thrown away.
+  for (const o of DEMO_OTHERS) {
+    const other = await prisma.user.create({ data: { email: o.email, name: o.name, passwordHash: await hashPassword(randomBytes(24).toString("hex")) } });
+    await prisma.membership.create({ data: { userId: other.id, familyId: family.id, role: o.role } });
+  }
+
   const member = (name: string, dob: string, sex: "MALE" | "FEMALE", relation: string, avatarStyle: string) =>
     prisma.memberProfile.create({ data: { familyId: family.id, name, dob: new Date(dob), sex, relation, timezone: TZ, avatarStyle } });
 
   const amma = await member("Amma", "1957-03-14", "FEMALE", "Mother", "old_woman:medium");
   const appa = await member("Appa", "1953-09-02", "MALE", "Father", "old_man:medium-dark");
   const aarav = await member("Aarav", "2022-06-18", "MALE", "Son", "boy:medium");
+  // An invite waiting for Appa to sign in to his own page.
+  await prisma.invite.create({ data: { familyId: family.id, code: randomBytes(10).toString("hex").toUpperCase(), role: "MEMBER", memberProfileId: appa.id, expiresAt: new Date(Date.now() + 6 * 24 * 3600 * 1000) } });
 
   // What the emergency card and the doctor's summary show. Sample phone numbers.
   const priya = { name: "Priya", phone: "+91 98765 43210" };
